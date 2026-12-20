@@ -197,7 +197,7 @@ lo que voten los demás sale al volver a abrirla. Las reglas:
   `data-solo-mio`, `data-si-alguien` en `grupo.ts`). Los precios son de un buscador, con la fecha en que se vieron.
 - *El orden.* Se cuenta hacia atrás desde la salida cerrada o, si no hay, desde la más temprana
   propuesta: pasaporte, reserva del vuelo, visa (desde 3 meses antes hasta 13 días hábiles antes,
-  por confirmar), tiquetes con la visa aprobada y las boletas que se agotan (`RESERVAS`), estas
+  13 de estudio, según la Embajada), tiquetes con la visa aprobada y las boletas que se agotan (`RESERVAS`), estas
   solo para lugares que alguien selló, en hora de Cali. En la visa, los tiquetes y Visit Japan Web
   salen los sellos de quién ya lo marcó en Requisitos; a quien le falta, en tenue, solo cuando ya
   es hora de hacerlo.
@@ -376,7 +376,9 @@ pública del sitio está en `site`, en `astro.config.mjs`: si cambia, se cambia 
 
 ## Pendientes y cosas por confirmar
 
-- La información de visa y rutas es una primera pasada de noviembre de 2026; lo marcado
+- La visa japonesa se revisó el 20 de diciembre de 2026 con las páginas de la Embajada (turismo,
+  del 27 may 2025, y preguntas frecuentes, del 26 mar 2026). Su sitio no deja leerlas con
+  herramientas: se guardan desde el navegador. Las rutas son de noviembre de 2026; lo marcado
   «por confirmar» en la página hay que verificarlo en la fuente oficial.
 - Las descripciones y fechas del catálogo de lugares no están verificadas contra fuentes.
 - Un lugar propuesto no se puede editar, solo quitar y volver a crear.

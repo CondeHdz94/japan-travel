@@ -59,7 +59,7 @@ test('con todos en otoño y noviembre: tres tramos en noviembre que se pueden ce
   expect(await desborde(page)).toBeLessThanOrEqual(0);
 
   // el calendario se cuenta desde la salida más temprana
-  await expect(page.locator('[data-paso="visa-desde"] .cuando b')).toHaveText('1 ago');
+  await expect(page.locator('[data-paso="visa-desde"] .cuando b')).toHaveText('3 ago');
   await expect(page.locator('[data-paso="pasaporte"]')).toHaveClass(/proximo/);
 
   // cerrar: queda una sola tarjeta, con quién cerró, y todo se cuenta desde ahí
@@ -68,7 +68,8 @@ test('con todos en otoño y noviembre: tres tramos en noviembre que se pueden ce
   await expect(page.locator('.tramo.cerrado .rango')).toContainText('16 – 30 nov');
   await expect(page.locator('.tramo.cerrado .motivo')).toContainText('Cerradas por ti');
   await expect(page.locator('.acta > div').first()).toContainText('cerradas');
-  await expect(page.locator('[data-paso="visa-desde"] .cuando b')).toHaveText('16 ago');
+  // sale el 16 nov, llega el 18: tres meses antes
+  await expect(page.locator('[data-paso="visa-desde"] .cuando b')).toHaveText('18 ago');
 
   // y cualquiera la reabre
   await page.locator('[data-reabrir-fechas]').click();
@@ -120,7 +121,7 @@ test('marcar Canadá suma la visa canadiense al orden, en vivo y sin mover las r
   await canada.getByRole('button', { name: 'Me sirve' }).click();
   await expect(canada.getByRole('button', { name: 'Me sirve' })).toHaveAttribute('aria-pressed', 'true');
   await expect(paso).toBeVisible();
-  await expect(paso.locator('.cuando b')).toHaveText('1 ago');
+  await expect(paso.locator('.cuando b')).toHaveText('3 ago');
   // solo mi sello (el de Ana no: ella no va por Canadá), en tenue porque todavía no la tengo
   await expect(paso.locator('.quieren .sello-p:visible')).toHaveCount(1);
   await expect(paso.locator('.quieren .sello-p.fantasma:visible')).toHaveCount(1);

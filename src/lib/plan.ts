@@ -240,14 +240,20 @@ export function ventasDe(r: Reserva, tramo: { desde: Dia; hasta: Dia }) {
   });
 }
 
-/** Las fechas de la visa y los tiquetes, contadas desde la salida (reglas por confirmar). */
+/**
+ * Las fechas de la visa y los tiquetes, contadas desde la salida. Reglas de la Embajada del Japón
+ * (itpr_es/preguntasvisas.html, actualizada el 26 mar 2026 y leída el 20 dic 2026): se pide desde tres meses
+ * antes de llegar y hasta 13 días hábiles antes de salir; el estudio toma 13 días hábiles.
+ */
 export function fechasVisa(salida: Dia) {
-  const pedirDesde = sumarMeses(salida, -3);
+  // los tres meses se cuentan desde la llegada a Japón, no desde la salida: el vuelo y las 14 horas
+  // de diferencia hacen que se llegue uno o dos días después. Se cuentan dos, para nunca pedirla antes de tiempo
+  const pedirDesde = sumarMeses(sumarDias(salida, 2), -3);
   return {
     pedirDesde,
     pedirHasta: sumarHabiles(salida, -13),
-    // el estudio toma unos diez días hábiles: los tiquetes se compran con la visa aprobada
-    comprarDesde: sumarHabiles(pedirDesde, 10),
+    // el estudio toma 13 días hábiles (antes eran 10): los tiquetes se compran con la visa aprobada
+    comprarDesde: sumarHabiles(pedirDesde, 13),
   };
 }
 

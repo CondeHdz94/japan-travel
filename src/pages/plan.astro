@@ -122,15 +122,15 @@ if (salida && visa && hastaSalida) {
     clave: 'reserva',
     sinFecha: 'Antes',
     titulo: 'Reservar el vuelo, sin comprarlo',
-    texto: 'Para estudiar la visa, la Embajada pide la reserva de ida y vuelta. Se reserva, no se paga: nada que no se devuelva hasta tener la visa aprobada.',
-    e: 'warn',
+    texto: 'Para estudiar la visa, la Embajada pide la reserva de todo el trayecto: basta el pantallazo. Se reserva, no se paga: nada que no se devuelva hasta tener la visa aprobada.',
+    e: 'ok',
   });
   pasos.push({
     clave: 'visa-desde',
     fecha: visa.pedirDesde,
     titulo: 'Ya se puede pedir la visa',
-    texto: 'En la Embajada del Japón en Bogotá, con cita, desde tres meses antes de llegar a Japón. Es gratis.',
-    e: 'warn',
+    texto: 'En la Embajada del Japón en Bogotá, con cita: sáquenla apenas se pueda, que se llenan. Un parcero puede radicar las de todos, con el formulario firmado por cada uno. Es gratis y no hay visa exprés.',
+    e: 'ok',
     sellos: quienLoTiene('visa', visa.pedirDesde),
     hecho: todosLoTienen('visa'),
   });
@@ -138,8 +138,8 @@ if (salida && visa && hastaSalida) {
     clave: 'tiquetes',
     fecha: visa.comprarDesde,
     titulo: 'Comprar los tiquetes, con la visa aprobada',
-    texto: `El estudio toma unos diez días hábiles. Con la visa en la mano${porCanada ? ' (y la canadiense, si se va por Canadá)' : ''}, ahí sí se compra el tiquete.`,
-    e: 'warn',
+    texto: `El estudio toma 13 días hábiles, y mientras tanto la Embajada se queda con el pasaporte. Con la visa en la mano${porCanada ? ' (y la canadiense, si se va por Canadá)' : ''}, ahí sí se compra el tiquete.`,
+    e: 'ok',
     sellos: quienLoTiene('tiquetes', visa.comprarDesde),
     hecho: todosLoTienen('tiquetes'),
   });
@@ -171,8 +171,8 @@ if (salida && visa && hastaSalida) {
     clave: 'visa-hasta',
     fecha: visa.pedirHasta,
     titulo: 'Último día para pedir la visa',
-    texto: 'La Embajada recibe solicitudes hasta 13 días hábiles antes del viaje. Mejor no llegar a esto.',
-    e: 'warn',
+    texto: 'La Embajada recibe solicitudes hasta 13 días hábiles antes del viaje, lo mismo que tarda el estudio: la visa saldría justo para volar y sin tiquete comprado. Mejor no llegar a esto.',
+    e: 'ok',
   });
   pasos.push({
     clave: 'vjw',
@@ -642,8 +642,8 @@ const acta = [
         fecha en que se vieron: sirven para hacerse una idea, no para presupuestar al peso.
       </p>
       <p>
-        <b>El orden.</b> Visa, tiquetes y boletas se cuentan hacia atrás desde la salida. Lo de la visa
-        está{' '}<b>por confirmar</b> en la Embajada. Las boletas que se agotan salen solo para los lugares que alguien selló.
+        <b>El orden.</b> Visa, tiquetes y boletas se cuentan hacia atrás desde la salida, con los plazos
+        que publica la Embajada del Japón. Las boletas que se agotan salen solo para los lugares que alguien selló.
       </p>
     </div>
   </section>

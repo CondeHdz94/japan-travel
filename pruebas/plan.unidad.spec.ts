@@ -116,10 +116,12 @@ test.describe('cerrar', () => {
 test.describe('calendario', () => {
   test('visa y tiquetes, contados desde la salida', () => {
     expect(fechasVisa('2027-11-01')).toEqual({
-      pedirDesde: '2027-08-01',
+      // tres meses antes de llegar a Japón, que se cuenta dos días después de salir
+      pedirDesde: '2027-08-03',
       // 13 hábiles antes del 1 de noviembre (sin contar el 18 de octubre, festivo)
       pedirHasta: '2027-10-12',
-      comprarDesde: '2027-08-13',
+      // 13 hábiles de estudio desde el 3 de agosto (sin contar el 16, festivo de la Asunción)
+      comprarDesde: '2027-08-23',
     });
   });
 
