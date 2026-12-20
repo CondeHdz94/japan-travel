@@ -7,6 +7,9 @@ export interface Ventana {
   /** Nombre de una palabra, para donde no cabe el largo. */
   corto: string;
   fechas: string;
+  /** Las mismas fechas, para hacer cuentas (Plan propone los tramos de viaje adentro). */
+  desde: string;
+  hasta: string;
   /** Los meses que tocan esas fechas (1 = enero). */
   meses: number[];
   /** El sello de la época: un kanji distinto en cada ventana para reconocerla de un vistazo. */
@@ -26,6 +29,8 @@ export const VENTANAS_VIAJE: Ventana[] = [
     nombre: 'Cerezos',
     corto: 'Cerezos',
     fechas: '25 mar – 10 abr',
+    desde: '2027-03-25',
+    hasta: '2027-04-10',
     meses: [3, 4],
     kanji: '桜',
     dice: 'cerezo',
@@ -41,6 +46,8 @@ export const VENTANAS_VIAJE: Ventana[] = [
     nombre: 'Abril tardío',
     corto: 'Abril',
     fechas: '11 – 28 abr',
+    desde: '2027-04-11',
+    hasta: '2027-04-28',
     meses: [4],
     kanji: '藤',
     dice: 'glicina',
@@ -56,6 +63,8 @@ export const VENTANAS_VIAJE: Ventana[] = [
     nombre: 'Primavera tardía',
     corto: 'Primavera',
     fechas: '10 may – 5 jun',
+    desde: '2027-05-10',
+    hasta: '2027-06-05',
     meses: [5, 6],
     kanji: '緑',
     dice: 'verde',
@@ -70,6 +79,8 @@ export const VENTANAS_VIAJE: Ventana[] = [
     nombre: 'Verano de festivales',
     corto: 'Verano',
     fechas: '20 jul – 10 ago',
+    desde: '2027-07-20',
+    hasta: '2027-08-10',
     meses: [7, 8],
     kanji: '祭',
     dice: 'festival',
@@ -85,6 +96,8 @@ export const VENTANAS_VIAJE: Ventana[] = [
     nombre: 'Otoño',
     corto: 'Otoño',
     fechas: '20 oct – 7 dic',
+    desde: '2027-10-20',
+    hasta: '2027-12-07',
     meses: [10, 11, 12],
     kanji: '紅葉',
     dice: 'hojas rojas',
@@ -99,6 +112,8 @@ export const VENTANAS_VIAJE: Ventana[] = [
     nombre: 'Invierno',
     corto: 'Invierno',
     fechas: '15 ene – 28 feb 2028',
+    desde: '2028-01-15',
+    hasta: '2028-02-28',
     meses: [1, 2],
     kanji: '雪',
     dice: 'nieve',

@@ -28,7 +28,8 @@ No hay framework de interfaz: lo interactivo es TypeScript sin dependencias.
 | `/requisitos` | Lista | Visa, rutas sin visa americana y checklist personal de papeles |
 | `/lugares` | Lista | Catálogo de 183 lugares y eventos por tema, con filtros, votos y propuestas del grupo |
 | `/decisiones` | Lista | Los votos de todos cruzados: ventana que va ganando, meses, lugares fijos, posible reparto de días, papeles y lo que me falta |
-| Itinerario, Presupuesto, Apps | Pendientes | Aparecen en el índice como «Pronto» |
+| `/plan` | Lista | Lo que sale de lo votado: tramos de 15 días para cerrar las fechas, rutas sin visa americana (cada uno marca las que le sirven), qué hacer y cuándo, lo que ya tiene precio y lo que falta |
+| Presupuesto, Apps | Pendientes | Aparecen en el índice como «Pronto» |
 
 ## Correrlo en local
 
@@ -123,6 +124,7 @@ no consulta en vivo: quien llegue mientras está abierto sale en la próxima vis
 | `ventana` | `cerezos`, `abril`, `primavera`, `verano`, `otono`, `invierno` | 2 me encanta · 1 me sirve · 0 no puedo |
 | `papel` | `pasaporte`, `visa`, … | 1 = ya lo tengo |
 | `lugar` | id del catálogo, o `u<id>` si lo propuso el grupo | 1 = quiero ir |
+| `ruta` | id de `src/data/rutas.ts` (`europa`, `canada`, …) | 1 = me sirve |
 
 **En las páginas** lo interactivo se declara con atributos y `src/scripts/grupo.ts` hace el resto:
 
@@ -134,6 +136,8 @@ no consulta en vivo: quien llegue mientras está abierto sale en la próxima vis
 ```
 
 - `data-marca="tipo:clave"` — contenedor de algo que se puede marcar
+- `data-solo-de="tipo:clave"` en una zona de sellos — solo los de quienes marcaron eso;
+  `data-solo-mio` (o `!tipo:clave`) y `data-si-alguien` — se ve según lo mío o lo del grupo
 - `data-poner="valor"` — botón que pone o quita ese valor
 - `data-sellos` — donde se pintan los sellos (`data-valor` filtra; `data-fantasmas` muestra los pendientes)
 - `data-sello-de="idPersona"` — el sello de una persona puntual
@@ -171,6 +175,33 @@ lo que voten los demás sale al volver a abrirla. Las reglas:
   grupo ya tiene (no todo: los hospedajes no se piden meses antes). En Papeles, «Lo urgente» es
   el primero que el grupo ya empezó o, si no, el primero que le falte a alguien.
 
+**Plan.** `/plan` tampoco tiene votos propios: se arma en el servidor con las marcas, usando
+`src/lib/plan.ts` (funciones puras) y los datos fijos de `src/data/plan.ts` y `src/data/rutas.ts`.
+
+- *Fechas.* Con la ventana que va adelante (las mismas reglas de Decisiones) y los meses en que
+  pueden todos los que marcaron (si no hay uno en común, los que más marcaron), propone hasta tres
+  tramos de 15 días, de la salida de Cali a la vuelta: el primero que cabe, el último y el que
+  menos días hábiles gasta en Colombia. Si dos quedan a menos de cinco días, son uno. Los festivos
+  de Colombia se calculan con la Ley 51 de 1983 (Pascua incluida); los de Japón son la lista de la
+  Oficina del Gabinete, que solo llega a 2027.
+- *Cerrar.* Se puede cuando la ventana que va adelante la votaron todos, sin «No puedo» y sin
+  empate. Cualquiera cierra uno de los tramos propuestos o reabre; queda quién fue y cuándo, en la
+  tabla `cierres`. Si quien cerró se borra, el cierre se queda sin nombre.
+- *Vuelos.* Las rutas viven en `src/data/rutas.ts` (también las usa Requisitos). `VISA_EEUU_TODOS`
+  dice si todos tienen visa americana: mientras sea `false`, las rutas por EE. UU. salen tachadas.
+  Canadá sí sale: pide visa de tránsito, pero sale en semanas. Cada ruta tiene «Me sirve»
+  (marca `ruta`); si alguien marca Canadá, aparece en el orden el paso de la visa canadiense, en
+  vivo, con los sellos de quienes van por ahí y «Ya la tengo» (papel `visa-canada`, de
+  `PAPELES_DE_RUTA` en `src/data/claves.ts`). Ese papel también sale en Requisitos para todos, con
+  los sellos de quienes van por Canadá; el botón, solo para ellos (`data-solo-de`,
+  `data-solo-mio`, `data-si-alguien` en `grupo.ts`). Los precios son de un buscador, con la fecha en que se vieron.
+- *El orden.* Se cuenta hacia atrás desde la salida cerrada o, si no hay, desde la más temprana
+  propuesta: pasaporte, reserva del vuelo, visa (desde 3 meses antes hasta 13 días hábiles antes,
+  por confirmar), tiquetes con la visa aprobada y las boletas que se agotan (`RESERVAS`), estas
+  solo para lugares que alguien selló, en hora de Cali. En la visa, los tiquetes y Visit Japan Web
+  salen los sellos de quién ya lo marcó en Requisitos; a quien le falta, en tenue, solo cuando ya
+  es hora de hacerlo.
+
 **Sin saltos.** El espacio de los sellos se reserva de antemano, el último estado se guarda en
 `localStorage` para pintar de una, y en Lugares las tarjetas van siempre en el orden del catálogo: sellar no las mueve, ni al recargar.
 
@@ -193,6 +224,7 @@ Todas en `src/pages/api/`, responden JSON.
 | `POST marca` | `{tipo, clave, valor}` → pone una marca; `valor: null` la quita. Solo acepta claves que existen: las de `src/data/claves.ts`, el catálogo o un lugar propuesto vigente |
 | `POST lugares` | Propone un lugar |
 | `POST quitar-lugar` | `{id}` → quita un lugar que yo propuse |
+| `POST cerrar` | `{tema: 'fechas', valor}` → cierra las fechas en el tramo que sale ese día (409 si todavía no se puede o si no es uno de los propuestos); `valor: null` las reabre |
 
 ## Pruebas
 
@@ -209,13 +241,15 @@ en el puerto 4399, con clave y base propias (`.data/pruebas.db`): no leen el `.e
 | Archivo | Qué cubre |
 | :-- | :-- |
 | `unidad.spec.ts` | Katakana, etiquetas de meses y coherencia del catálogo, las fotos y las escenas |
-| `api.spec.ts` | Toda la API: sesión, marcas, renombrar, borrarse, proponer y quitar, privacidad |
+| `api.spec.ts` | Toda la API: sesión, marcas, renombrar, borrarse, proponer y quitar, cerrar fechas, privacidad |
 | `paginas.spec.ts` | Cada página: carga limpia, cabecera, enlaces, desborde, entrada animada |
 | `grupo.spec.ts` | Registro, sellos, en vivo, perfil, sin conexión y «nada salta» |
 | `llegadas.spec.ts` | Bienvenida (con los que ya iban), llegadas desde mi última visita con varios viajeros y aparatos, ponerse al día, «¿eres tú?» y el boleto |
 | `lugares.spec.ts` | Filtros (menús, hoja, varias opciones, dirección), sellos, proponer, quitar y avisos en vivo |
 | `decisiones.unidad.spec.ts` | Las cuentas de Decisiones, iniciales y giro de los sellos (sin navegador) |
 | `decisiones.spec.ts` | Decisiones: privacidad, la que va adelante, mi parte, temprano, empate, todas tachadas y lugares |
+| `plan.unidad.spec.ts` | Las cuentas de Plan: festivos, días hábiles, hora de Japón en Cali, tramos, cerrar y calendario (sin navegador) |
+| `plan.spec.ts` | Plan: privacidad, tramos, cerrar y reabrir, quién falta y las boletas de lo sellado |
 | `escenas.spec.ts` | Escenas de anime: sello y línea de la tarjeta, filtro «聖地 Solo anime», ventana, imágenes desde anitabi (interceptadas) |
 
 ## Lugares y fotos

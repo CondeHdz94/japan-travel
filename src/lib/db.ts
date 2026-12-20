@@ -54,6 +54,14 @@ async function abrir(): Promise<Client> {
          otro INTEGER NOT NULL REFERENCES personas(id),
          PRIMARY KEY (persona, otro)
        )`,
+      // lo que el grupo ya cerró (por ahora, las fechas: tema «fechas», valor el día de salida)
+      // y quién lo cerró; si esa persona se borra, el cierre queda sin nombre
+      `CREATE TABLE IF NOT EXISTS cierres (
+         tema TEXT PRIMARY KEY,
+         valor TEXT NOT NULL,
+         persona INTEGER REFERENCES personas(id),
+         cuando TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+       )`,
     ],
     'write',
   );
@@ -207,4 +215,24 @@ export function nombreValido(x: unknown): string | null {
   if (typeof x !== 'string') return null;
   const n = x.trim().replace(/\s+/g, ' ');
   return n.length >= 2 && n.length <= 20 ? n : null;
+}
+
+export interface Cierre {
+  valor: string;
+  /** Quién lo cerró; null si ya no está en el grupo. */
+  persona: number | null;
+  /** «AAAA-MM-DD HH:MM:SS» en UTC. */
+  cuando: string;
+}
+
+/** Lo que el grupo ya cerró, por tema. */
+export async function cierres(): Promise<Record<string, Cierre>> {
+  const c = await db();
+  const r = await c.execute('SELECT tema, valor, persona, cuando FROM cierres');
+  return Object.fromEntries(
+    r.rows.map((x) => [
+      String(x.tema),
+      { valor: String(x.valor), persona: x.persona === null ? null : Number(x.persona), cuando: String(x.cuando) },
+    ]),
+  );
 }

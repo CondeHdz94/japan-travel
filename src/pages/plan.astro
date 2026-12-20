@@ -1,0 +1,1242 @@
+---
+import Base from '../layouts/Base.astro';
+import Sello from '../components/Sello.astro';
+import { SEMILLAS } from '../data/lugares';
+import { COSTOS, DIAS_VIAJE, FUENTES_PLAN, RESERVAS } from '../data/plan';
+import { PRECIOS_VISTOS, RUTAS, VISA_EEUU_TODOS, buscarVuelos } from '../data/rutas';
+import { cierres, estado, type Cierre } from '../lib/db';
+import type { Marca, Persona } from '../lib/decisiones';
+import { armarTramo, diaSemana, fechasVisa, planDelGrupo, sumarDias, ventasDe, type Tramo } from '../lib/plan';
+import { sesion } from '../lib/sesion';
+import { iniciales } from '../scripts/sello';
+
+// Se arma en el servidor en cada visita, como Decisiones: no se actualiza en vivo.
+// Sin sesión no se ve nada del grupo, solo cómo se arma.
+export const prerender = false;
+Astro.response.headers.set('cache-control', 'private, no-store');
+
+const yoId = sesion(Astro.cookies);
+let personas: Persona[] = [];
+let marcas: Marca[] = [];
+let yo: Persona | null = null;
+let cerrado: Cierre | undefined;
+if (yoId) {
+  const [e, cs] = await Promise.all([estado(yoId), cierres()]);
+  yo = e.yo;
+  personas = e.personas;
+  marcas = e.marcas;
+  cerrado = cs.fechas;
+}
+const n = personas.length;
+const ini = iniciales(personas);
+const sello = (p: Persona) => ({ persona: p, ini: ini.get(p.id) ?? '?' });
+const plan = planDelGrupo(personas, marcas);
+const { ventana, tramos, cerrar } = plan;
+
+// ───── textos ─────
+const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const MES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const SEMANA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const dia = (d: string) => Number(d.slice(8, 10));
+const mes = (d: string) => MES[Number(d.slice(5, 7)) - 1];
+const corto = (d: string) => `${dia(d)} ${mes(d)}`;
+const conSemana = (d: string) => `${SEMANA[diaSemana(d)]} ${dia(d)}`;
+const y = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}`);
+const nombres = (ps: Persona[]) => y(ps.map((p) => (p.id === yo?.id ? 'tú' : p.nombre)));
+const millones = (cop: number) => `$${(cop / 1e6).toLocaleString('es-CO', { maximumFractionDigits: 1 })} millones`;
+const yenes = (x: number) => `¥${x.toLocaleString('es-CO')}`;
+const hora12 = (h: string) => {
+  const [hh, mm] = h.split(':').map(Number);
+  const sufijo = hh < 12 ? 'a. m.' : 'p. m.';
+  return `${hh % 12 || 12}${mm ? `:${String(mm).padStart(2, '0')}` : ''} ${sufijo}`;
+};
+const rango = (t: { desde: string; hasta: string }) =>
+  mes(t.desde) === mes(t.hasta) ? `${dia(t.desde)} – ${dia(t.hasta)} ${mes(t.hasta)}` : `${corto(t.desde)} – ${corto(t.hasta)}`;
+
+// ───── las fechas: cerradas, o las propuestas ─────
+const tramoCerrado = cerrado ? { ...armarTramo(cerrado.valor), motivos: [] } : null;
+// la base guarda la hora en UTC: en Cali son cinco horas menos
+const diaEnCali = (utc: string) => new Date(Date.parse(`${utc.replace(' ', 'T')}Z`) - 5 * 3_600_000).toISOString().slice(0, 10);
+const quienCerro = cerrado?.persona != null ? personas.find((p) => p.id === cerrado!.persona) : undefined;
+// la salida con la que se cuenta el calendario: la cerrada o, si no, la más temprana propuesta
+const salida = tramoCerrado?.desde ?? tramos[0]?.desde ?? null;
+const hastaSalida = tramoCerrado?.hasta ?? tramos[0]?.hasta ?? null;
+const delMismoMes = tramos.length > 0 && tramos.every((t) => mes(t.desde) === mes(tramos[0].desde) && mes(t.hasta) === mes(tramos[0].desde));
+const MOTIVO = { temprano: 'El primero que cabe', menos: 'El que menos vacaciones gasta', medio: 'El del medio', tarde: 'El último que cabe' } as const;
+const motivoDe = (t: Tramo) => (t.motivos.length ? t.motivos.map((m) => MOTIVO[m]).join(' · ') : 'Propuesta');
+
+// ───── vuelos ─────
+// la americana tarda meses y nadie la tiene: esas rutas, tachadas. La de tránsito canadiense sale
+// en semanas: Canadá sirve, y a quien la marque le sale el trámite en el orden.
+const sirven = RUTAS.filter((r) => r.pideVisa !== 'eeuu' || VISA_EEUU_TODOS);
+const porCanada = sirven.find((r) => r.pideVisa === 'canada');
+const quienesRuta = (id: string) => personas.filter((p) => marcas.some((m) => m.p === p.id && m.t === 'ruta' && m.c === id && m.v === 1));
+const fuera = RUTAS.filter((r) => !sirven.includes(r));
+const masBarata = Math.min(...sirven.filter((r) => r.precio?.idaYVuelta).map((r) => r.precio!.cop));
+
+// ───── el calendario hacia atrás ─────
+const tienen = (papel: string) => personas.filter((p) => marcas.some((m) => m.p === p.id && m.t === 'papel' && m.c === papel && m.v === 1));
+const conPasaporte = tienen('pasaporte');
+const sinPasaporte = personas.filter((p) => !conPasaporte.includes(p));
+const quieren = (lugar: string) => personas.filter((p) => marcas.some((m) => m.p === p.id && m.t === 'lugar' && m.c === lugar && m.v === 1));
+const nombreLugar = (id: string) => SEMILLAS.find((l) => l.id === id)?.nombre ?? id;
+const visa = salida ? fechasVisa(salida) : null;
+const hoy = new Date().toISOString().slice(0, 10);
+/** Quién ya lo tiene y a quién le falta. Los que faltan salen en tenue solo cuando ya es hora:
+ *  antes, el paso sale sin pendientes, para que no parezca que todos van atrasados. */
+const quienLoTiene = (papel: string, desde: string) => {
+  const ya = tienen(papel);
+  return { tienen: ya, faltan: desde <= hoy ? personas.filter((p) => !ya.includes(p)) : [] };
+};
+const todosLoTienen = (papel: string) => n > 0 && tienen(papel).length === n;
+
+interface Paso {
+  clave: string;
+  /** Sin fecha va antes de todo («Ya», «Antes»); con fecha, en su orden. */
+  fecha?: string;
+  sinFecha?: string;
+  titulo: string;
+  texto: string;
+  e?: 'ok' | 'warn';
+  hora?: string;
+  sellos?: { tienen: Persona[]; faltan: Persona[] };
+  quieren?: Persona[];
+  /** Paso de una ruta: solo para quienes la marcaron. Cada uno marca si ya lo tiene (`papel`);
+   *  grupo.ts lo muestra, lo esconde y filtra los sellos en vivo (data-si-alguien, data-solo-de). */
+  deRuta?: { ruta: string; papel: string; dice: string; boton: string };
+  hecho?: boolean;
+}
+const pasos: Paso[] = [];
+if (salida && visa && hastaSalida) {
+  pasos.push({
+    clave: 'pasaporte',
+    sinFecha: 'Ya',
+    titulo: 'Pasaporte',
+    texto: sinPasaporte.length
+      ? `Sin pasaporte no se puede pedir la visa. ${conPasaporte.length ? `Ya lo ${conPasaporte.length === 1 ? 'tiene' : 'tienen'} ${nombres(conPasaporte)}.` : 'Nadie lo ha marcado todavía.'}`
+      : 'Todos lo tienen. Que venza por lo menos seis meses después del viaje.',
+    sellos: { tienen: conPasaporte, faltan: sinPasaporte },
+    hecho: !sinPasaporte.length,
+  });
+  pasos.push({
+    clave: 'reserva',
+    sinFecha: 'Antes',
+    titulo: 'Reservar el vuelo, sin comprarlo',
+    texto: 'Para estudiar la visa, la Embajada pide la reserva de ida y vuelta. Se reserva, no se paga: nada que no se devuelva hasta tener la visa aprobada.',
+    e: 'warn',
+  });
+  pasos.push({
+    clave: 'visa-desde',
+    fecha: visa.pedirDesde,
+    titulo: 'Ya se puede pedir la visa',
+    texto: 'En la Embajada del Japón en Bogotá, con cita, desde tres meses antes de llegar a Japón. Es gratis.',
+    e: 'warn',
+    sellos: quienLoTiene('visa', visa.pedirDesde),
+    hecho: todosLoTienen('visa'),
+  });
+  pasos.push({
+    clave: 'tiquetes',
+    fecha: visa.comprarDesde,
+    titulo: 'Comprar los tiquetes, con la visa aprobada',
+    texto: `El estudio toma unos diez días hábiles. Con la visa en la mano${porCanada ? ' (y la canadiense, si se va por Canadá)' : ''}, ahí sí se compra el tiquete.`,
+    e: 'warn',
+    sellos: quienLoTiene('tiquetes', visa.comprarDesde),
+    hecho: todosLoTienen('tiquetes'),
+  });
+  if (porCanada)
+    pasos.push({
+      clave: 'visa-canada',
+      fecha: visa.pedirDesde,
+      titulo: 'Pedir la visa de tránsito de Canadá',
+      texto:
+        'Para los que van por Toronto: se pide aunque no se salga del aeropuerto. Se aplica en línea y se dan las huellas en el centro de visas; Canadá calcula unas semanas. Va en paralelo con la japonesa, y sin ella no se compra el tiquete por Canadá.',
+      e: 'warn',
+      deRuta: { ruta: porCanada.id, papel: 'visa-canada', dice: 'La necesitan', boton: 'Ya la tengo' },
+    });
+  for (const r of RESERVAS) {
+    const ellos = quieren(r.lugar);
+    if (!ellos.length) continue;
+    for (const v of ventasDe(r, { desde: salida, hasta: hastaSalida }))
+      pasos.push({
+        clave: `boletas-${r.lugar}-${v.para}`,
+        fecha: v.cali.dia,
+        hora: v.cali.hora,
+        titulo: `Salen las boletas de ${nombreLugar(r.lugar)} para ${MES_LARGO[v.para - 1]}`,
+        texto: `${v.cali.hora === '00:00' ? `A la medianoche hora de Cali, la noche del ${corto(sumarDias(v.cali.dia, -1))} al ${corto(v.cali.dia)}` : `A las ${hora12(v.cali.hora)} hora de Cali`} (${corto(v.japon.dia)}, ${hora12(v.japon.hora)} en Japón). ${r.como}`,
+        e: r.e,
+        quieren: ellos,
+      });
+  }
+  pasos.push({
+    clave: 'visa-hasta',
+    fecha: visa.pedirHasta,
+    titulo: 'Último día para pedir la visa',
+    texto: 'La Embajada recibe solicitudes hasta 13 días hábiles antes del viaje. Mejor no llegar a esto.',
+    e: 'warn',
+  });
+  pasos.push({
+    clave: 'vjw',
+    fecha: salida,
+    sinFecha: 'Antes de volar',
+    titulo: 'Visit Japan Web',
+    texto: 'El registro de inmigración y aduana en línea: da el código QR que se muestra en el aeropuerto.',
+    sellos: quienLoTiene('vjw', sumarDias(salida, -14)),
+    hecho: todosLoTienen('vjw'),
+  });
+  pasos.push({ clave: 'salida', fecha: salida, titulo: 'Salimos de Cali', texto: `Y volvemos el ${corto(hastaSalida)}.` });
+}
+const orden = (p: Paso) => (p.fecha ? `1${p.fecha}${p.clave === 'salida' ? 'z' : p.sinFecha ? 'y' : (p.hora ?? '')}` : `0${p.clave === 'pasaporte' ? 0 : 1}`);
+pasos.sort((a, b) => orden(a).localeCompare(orden(b)));
+// lo próximo: el pasaporte si a alguien le falta; si no, lo primero que todavía no ha pasado
+const proximo = pasos.find((p) => p.clave === 'pasaporte' && !p.hecho) ?? pasos.find((p) => p.fecha && p.fecha >= hoy && !p.sinFecha && !p.deRuta && !p.hecho);
+const sinSellos = RESERVAS.filter((r) => !quieren(r.lugar).length).map((r) => nombreLugar(r.lugar));
+
+// ───── lo que falta para armar más ─────
+const sellaron = personas.filter((p) => marcas.some((m) => m.p === p.id && m.t === 'lugar' && m.v === 1));
+const lugaresEnComun = (() => {
+  const cuenta = new Map<string, number>();
+  for (const m of marcas) if (m.t === 'lugar' && m.v === 1) cuenta.set(m.c, (cuenta.get(m.c) ?? 0) + 1);
+  return [...cuenta.values()].filter((k) => k >= 2).length;
+})();
+const faltaVotar = cerrar.porque === 'faltan' ? (cerrar.faltan ?? []) : [];
+
+// ───── el acta ─────
+const acta = [
+  {
+    k: 'Fechas',
+    v: tramoCerrado ? rango(tramoCerrado) : ventana ? ventana.corto : '—',
+    s: tramoCerrado
+      ? 'cerradas'
+      : ventana
+        ? `provisional · ${plan.meses.todos && plan.meses.meses.length === 1 ? MES_LARGO[plan.meses.meses[0] - 1] : 'va adelante'}`
+        : 'falta que voten',
+  },
+  { k: 'Vuelo', v: Number.isFinite(masBarata) ? millones(masBarata).replace(' millones', ' M') : '—', s: 'desde, ida y vuelta · aprox.' },
+  { k: 'Visa', v: visa ? corto(visa.pedirDesde) : '—', s: visa ? 'se puede pedir desde' : 'cuando haya fechas' },
+  { k: 'Lo próximo', v: proximo ? (proximo.clave === 'pasaporte' ? 'Pasaporte' : proximo.fecha ? corto(proximo.fecha) : '—') : '—', s: proximo ? (proximo.clave === 'pasaporte' ? `${conPasaporte.length} de ${n} lo tienen` : proximo.titulo) : 'nada pendiente' },
+];
+---
+
+<Base title="Plan" description="Lo que sale de lo que vota el grupo: fechas posibles, vuelos, el orden de los papeles y lo que cuesta.">
+  <header class="page-head">
+    <span class="kanji" aria-hidden="true">計</span>
+    <div>
+      <span class="mono">05 · keikaku · el plan</span>
+      <h1>Plan</h1>
+      <p>
+        Lo que sale de lo que ya votamos: fechas posibles, por dónde volar, qué hacer y cuándo, y lo
+        que ya tiene precio. Se va armando solo a medida que el grupo decide.
+      </p>
+    </div>
+  </header>
+
+  {
+    !yo && (
+      <section class="sin-sesion wrap">
+        <p>
+          <span>El plan sale de los votos del grupo: solo se ve con sesión.</span>{' '}
+          <button type="button" data-entrar>Entra con tu nombre →</button>
+        </p>
+      </section>
+    )
+  }
+
+  {
+    yo && (
+      <>
+        <dl class="acta">
+          {acta.map((a) => (
+            <div>
+              <dt class="mono">{a.k}</dt>
+              <dd>
+                <strong>{a.v}</strong>
+                <span>{a.s}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+
+        <!-- ───── 01 · fechas ───── -->
+        <section class="sec" aria-labelledby="fechas-t">
+          <header>
+            <span class="mono">01 · Fechas</span>
+            <h2 id="fechas-t">
+              {tramoCerrado
+                ? 'Las fechas del viaje'
+                : ventana
+                  ? delMismoMes
+                    ? `${DIAS_VIAJE} días en ${MES_LARGO[Number(tramos[0].desde.slice(5, 7)) - 1]}`
+                    : `${DIAS_VIAJE} días en ${ventana.corto.toLowerCase()}`
+                  : 'Todavía no hay fechas'}
+            </h2>
+            <p class="aside">
+              {tramoCerrado
+                ? 'Están cerradas: con ellas se cuenta todo lo de abajo. Si algo cambia, cualquiera las puede reabrir.'
+                : ventana
+                  ? <>
+                      {ventana.nombre} va adelante
+                      {plan.meses.marcaron.length > 0 &&
+                        (plan.meses.todos
+                          ? <>, y {y(plan.meses.meses.map((m) => MES_LARGO[m - 1]))} {plan.meses.meses.length === 1 ? 'es el mes' : 'son los meses'} en que {plan.meses.marcaron.length === n ? (n === 2 ? 'pueden los dos' : `pueden los ${n}`) : 'pueden todos los que marcaron'}</>
+                          : <>; ningún mes le sirve a todos, así que se usa{plan.meses.meses.length === 1 ? '' : 'n'} {y(plan.meses.meses.map((m) => MES_LARGO[m - 1]))}, {plan.meses.meses.length === 1 ? 'el que más marcaron' : 'los que más marcaron'}</>)}
+                      . Son tramos que caben: se sale de Cali el primer día y se vuelve el último.
+                    </>
+                  : <>Las fechas salen de la ventana que va adelante en <a href="/decisiones">Decisiones</a>, y todavía no hay una clara.</>}
+            </p>
+          </header>
+
+          <div class="cuerpo">
+            {tramoCerrado ? (
+              <article class="tramo cerrado" data-tramo={tramoCerrado.desde}>
+                <span class="hanko-cierre" lang="ja" aria-hidden="true">決</span>
+                <p class="mono motivo">
+                  Cerradas{quienCerro ? <> por <b>{quienCerro.id === yo.id ? 'ti' : quienCerro.nombre}</b></> : ''} · {corto(diaEnCali(cerrado!.cuando))}
+                </p>
+                <h3 class="rango">{rango(tramoCerrado)} <span class="anio">{tramoCerrado.desde.slice(0, 4)}</span></h3>
+                <p class="mono dias">Sale {conSemana(tramoCerrado.desde)} · vuelve {conSemana(tramoCerrado.hasta)}</p>
+                <ul class="hechos">
+                  <li><b>{tramoCerrado.habiles}</b> días hábiles de vacaciones</li>
+                  {tramoCerrado.festivosCo.length > 0 && <li>Con {tramoCerrado.festivosCo.length === 1 ? 'el festivo' : 'los festivos'} de {y(tramoCerrado.festivosCo.map((f) => `${f.nombre} (${corto(f.dia)})`))}</li>}
+                  {tramoCerrado.festivosJp.map((f) => (
+                    <li>Allá es festivo el {corto(f.dia)} (<span lang="ja">{f.jp}</span>): más gente local en los sitios</li>
+                  ))}
+                </ul>
+                <div class="pie">
+                  <a href={buscarVuelos(tramoCerrado.desde, tramoCerrado.hasta)} rel="noopener">Ver vuelos de esas fechas →</a>
+                  <button type="button" class="poner" data-reabrir-fechas>Reabrir</button>
+                </div>
+                <p class="error mono" data-error hidden />
+              </article>
+            ) : tramos.length ? (
+              <>
+                <p class="nota">
+                  {cerrar.puede
+                    ? `Todos votaron ${ventana!.corto} y nadie dijo «No puedo»: ya se pueden cerrar unas fechas.`
+                    : faltaVotar.length
+                      ? `Para cerrar fechas ${faltaVotar.some((p) => p.id === yo.id) ? (faltaVotar.length > 1 ? `falta tu voto y el de ${nombres(faltaVotar.filter((p) => p.id !== yo.id))}` : 'falta tu voto') : `falta el voto de ${nombres(faltaVotar)}`} en ${ventana!.corto}.`
+                      : 'Para cerrar fechas tienen que haber votado todos la ventana que va adelante.'}{' '}
+                  Con unas 30 horas de vuelo por lado, en Japón quedan unos {DIAS_VIAJE - 3} días.
+                </p>
+                <ol class="tramos">
+                  {tramos.map((t) => (
+                    <li class="tramo" data-tramo={t.desde}>
+                      <p class="mono motivo">{motivoDe(t)}</p>
+                      <h3 class="rango">{rango(t)}</h3>
+                      <p class="mono dias">Sale {conSemana(t.desde)} · vuelve {conSemana(t.hasta)}</p>
+                      <ul class="hechos">
+                        <li><b>{t.habiles}</b> días hábiles de vacaciones</li>
+                        {t.festivosCo.length > 0 && (
+                          <li>Con {t.festivosCo.length === 1 ? 'el festivo' : 'los festivos'} de {y(t.festivosCo.map((f) => `${f.nombre} (${corto(f.dia)})`))}</li>
+                        )}
+                        {t.festivosJp.map((f) => (
+                          <li>Allá es festivo el {corto(f.dia)} (<span lang="ja">{f.jp}</span>): más gente local en los sitios</li>
+                        ))}
+                        {ventana!.id === 'otono' && t.motivos.includes('tarde') && (
+                          <li>El más cerca de las hojas rojas de Kioto, que llegan en promedio el 5 de diciembre</li>
+                        )}
+                      </ul>
+                      <div class="pie">
+                        <a href={buscarVuelos(t.desde, t.hasta)} rel="noopener">Ver vuelos de esas fechas →</a>
+                        {cerrar.puede && (
+                          <button type="button" class="poner" data-cerrar-fechas={t.desde}>Cerrar estas fechas</button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+                {plan.ajustado && (
+                  <p class="nota">Ojo: en los meses que marcaron no caben {DIAS_VIAJE} días seguidos, así que los tramos usan toda la ventana.</p>
+                )}
+                <p class="error mono" data-error hidden />
+              </>
+            ) : (
+              <p class="ojo">
+                <span class="mono">Falta</span>
+                <span>
+                  {plan.esTemprano
+                    ? `Han votado ventana ${plan.votaron} de ${n}: con menos de la mitad todavía no hay una que vaya adelante.`
+                    : plan.empatadas.length
+                      ? 'Hay ventanas empatadas: los votos que faltan las desempatan.'
+                      : 'Ninguna ventana sigue en pie.'}{' '}
+                  <a href="/cuando-ir">Ir a votar →</a>
+                </span>
+              </p>
+            )}
+          </div>
+        </section>
+
+        <!-- ───── 02 · vuelos ───── -->
+        <section class="sec" aria-labelledby="vuelos-t">
+          <header>
+            <span class="mono">02 · Vuelos</span>
+            <h2 id="vuelos-t">Por dónde volar</h2>
+            <p class="aside">
+              {VISA_EEUU_TODOS
+                ? 'Todos tienen visa americana: también sirven las rutas por Estados Unidos.'
+                : 'Por ahora se cuenta con que nadie tiene visa americana, así que Estados Unidos queda por fuera. Marca las rutas que te sirven.'}
+            </p>
+          </header>
+          <div class="cuerpo">
+            <ol class="rutas">
+              {sirven.map((r) => (
+                <li class="ruta" data-ruta={r.id}>
+                  <div class="cab">
+                    <h3>{r.via}</h3>
+                    <span class:list={['chip', r.tono]}>{r.veredicto}</span>
+                  </div>
+                  {r.camino && (
+                    <ol class="camino" aria-label={`Camino: ${r.camino.join(', ')}`}>
+                      {r.camino.map((c) => <li>{c}</li>)}
+                    </ol>
+                  )}
+                  <dl class="datos">
+                    {r.precio && (
+                      <div>
+                        <dt class="mono">Precio visto</dt>
+                        <dd>
+                          <strong>{millones(r.precio.cop)}</strong>
+                          <span>{r.precio.idaYVuelta === null ? 'sin saber si es ida y vuelta' : r.precio.idaYVuelta ? 'ida y vuelta' : 'solo ida'} · {r.precio.dice}</span>
+                        </dd>
+                      </div>
+                    )}
+                    {r.tiempo && (
+                      <div>
+                        <dt class="mono">Tiempo</dt>
+                        <dd>{r.tiempo}</dd>
+                      </div>
+                    )}
+                    {r.papeles && (
+                      <div>
+                        <dt class="mono">Papeles</dt>
+                        <dd>{r.papeles}</dd>
+                      </div>
+                    )}
+                  </dl>
+                  <div class="sirve" data-marca={`ruta:${r.id}`}>
+                    <button type="button" class="poner" data-poner="1" aria-pressed="false">
+                      Me sirve
+                    </button>
+                    <span class="juntos" data-sellos data-fantasmas />
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <ul class="fuera">
+              {fuera.map((r) => (
+                <li data-ruta={r.id}>
+                  <s>{r.via}</s>
+                  <span>Pide visa americana hasta para la escala, y la cita tarda meses.</span>
+                </li>
+              ))}
+            </ul>
+            <p class="nota">
+              Los precios son aproximados: los vio {PRECIOS_VISTOS.fuente} el {PRECIOS_VISTOS.cuando}, saliendo de Bogotá, para{' '}
+              {PRECIOS_VISTOS.fechas}. Los de las fechas del viaje están por confirmar: cada tramo de arriba tiene su enlace
+              para verlos ese día. Desde Cali se suma el tramo a Bogotá, si no hay vuelo directo.
+            </p>
+          </div>
+        </section>
+
+        <!-- ───── 03 · el orden ───── -->
+        <section class="sec" aria-labelledby="orden-t">
+          <header>
+            <span class="mono">03 · El orden</span>
+            <h2 id="orden-t">Qué hacer y cuándo</h2>
+            <p class="aside">
+              {salida
+                ? tramoCerrado
+                  ? `Contado hacia atrás desde la salida, el ${corto(salida)}.`
+                  : `Contado hacia atrás desde el ${corto(salida)}, la salida más temprana que se propone: así se va sobrado.`
+                : 'Sale cuando haya fechas.'}
+            </p>
+          </header>
+          <div class="cuerpo">
+            {pasos.length ? (
+              <>
+                <ol class="linea">
+                  {pasos.map((p) => (
+                    <li
+                      class:list={['paso', { proximo: p === proximo, hecho: p.hecho }]}
+                      data-paso={p.clave}
+                      data-si-alguien={p.deRuta && `ruta:${p.deRuta.ruta}`}
+                      hidden={p.deRuta && !quienesRuta(p.deRuta.ruta).length}
+                    >
+                      <p class="cuando">
+                        {p.fecha && !p.sinFecha ? (
+                          <>
+                            <b>{corto(p.fecha)}</b>
+                            <span class="mono">{SEMANA[diaSemana(p.fecha)]}{p.fecha.slice(0, 4) !== salida!.slice(0, 4) ? ` · ${p.fecha.slice(0, 4)}` : ''}</span>
+                          </>
+                        ) : (
+                          <b class="sin">{p.sinFecha}</b>
+                        )}
+                      </p>
+                      <div class="que">
+                        {p === proximo && <span class="mono lo-proximo">Lo próximo</span>}
+                        <h3>{p.titulo}</h3>
+                        <p>{p.texto}</p>
+                        {(p.e || p.quieren || p.sellos || p.deRuta) && (
+                          <div class="pie-paso">
+                            {p.e && <span class:list={['chip', p.e]}>{p.e === 'ok' ? 'Confirmado' : 'Por confirmar'}</span>}
+                            {p.quieren && (
+                              <span class="quieren">
+                                <span class="mono">Lo quiere{p.quieren.length > 1 ? 'n' : ''}</span>
+                                <span class="fila-sellos juntos" aria-label={nombres(p.quieren)}>
+                                  {p.quieren.map((q) => <Sello {...sello(q)} clave={p.clave} />)}
+                                </span>
+                              </span>
+                            )}
+                            {p.deRuta && (
+                              <span class="quieren" data-marca={`papel:${p.deRuta.papel}`}>
+                                <span class="mono">{p.deRuta.dice}</span>
+                                <span class="fila-sellos juntos" data-sellos data-fantasmas data-solo-de={`ruta:${p.deRuta.ruta}`} />
+                                <button type="button" class="poner" data-poner="1" aria-pressed="false" data-solo-mio={`ruta:${p.deRuta.ruta}`} hidden>
+                                  {p.deRuta.boton}
+                                </button>
+                              </span>
+                            )}
+                            {p.sellos && (
+                              <span class="fila-sellos juntos" aria-label={`Lo tienen: ${nombres(p.sellos.tienen) || 'nadie'}`}>
+                                {p.sellos.tienen.map((q) => <Sello {...sello(q)} clave={p.clave} />)}
+                                {p.sellos.faltan.map((q) => <Sello {...sello(q)} fantasma clave={p.clave} />)}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+                {sinSellos.length > 0 && (
+                  <p class="nota">
+                    {y(sinSellos)} también {sinSellos.length === 1 ? 'tiene' : 'tienen'} boletas que salen en una fecha fija y se
+                    agotan: {sinSellos.length === 1 ? 'aparece' : 'aparecen'} aquí apenas alguien {sinSellos.length === 1 ? 'lo' : 'los'} selle en <a href="/lugares">Lugares</a>.
+                  </p>
+                )}
+              </>
+            ) : (
+              <p class="nota">Cuando haya fechas, aquí sale cuándo pedir la visa, comprar los tiquetes y sacar las boletas que se agotan.</p>
+            )}
+          </div>
+        </section>
+
+        <!-- ───── 04 · lo que cuesta ───── -->
+        <section class="sec" aria-labelledby="cuesta-t">
+          <header>
+            <span class="mono">04 · Lo que cuesta</span>
+            <h2 id="cuesta-t">Lo que ya tiene precio</h2>
+            <p class="aside">Por persona. En pesos depende del cambio del día, por eso lo de Japón va en yenes.</p>
+          </header>
+          <div class="cuerpo">
+            <ul class="costos">
+              <li>
+                <span class="que-es">Tiquete de ida y vuelta</span>
+                <strong>{Number.isFinite(masBarata) ? `desde ${millones(masBarata)}` : '—'}</strong>
+                <span class="chip soft">Aproximado</span>
+                <p>El más barato que se vio sin pasar por Estados Unidos, desde Bogotá. Ver «Vuelos».</p>
+              </li>
+              <li>
+                <span class="que-es">Visa japonesa</span>
+                <strong>{COSTOS.visa.dice}</strong>
+                <span class="chip ok">Confirmado</span>
+                <p>{COSTOS.visa.nota}</p>
+              </li>
+              <li>
+                <span class="que-es">JR Pass de 14 días</span>
+                <strong>{yenes(COSTOS.jrPass.yenes)}</strong>
+                <span class="chip ok">Confirmado</span>
+                <p>{COSTOS.jrPass.nota} Si sale a cuenta se sabe cuando haya ruta por ciudades.</p>
+              </li>
+              <li>
+                <span class="que-es">Lo que gasta un turista allá</span>
+                <strong>{yenes(COSTOS.turista.yenes)}</strong>
+                <span class="chip soft">Referencia</span>
+                <p>{COSTOS.turista.nota}</p>
+              </li>
+              <li class="por-armar">
+                <span class="que-es">Hospedaje y comida</span>
+                <strong>Por armar</strong>
+                <span class="chip warn">Falta decidir</span>
+                <p>Depende de cómo vamos a dormir: hostal, hotel sencillo o alguna noche de ryokan.</p>
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- ───── 05 · lo que falta ───── -->
+        <section class="sec" aria-labelledby="falta-t">
+          <header>
+            <span class="mono">05 · Lo que falta</span>
+            <h2 id="falta-t">Para armar más</h2>
+            <p class="aside">Lo que el plan todavía no puede mostrar, y qué lo destraba.</p>
+          </header>
+          <div class="cuerpo">
+            <ul class="falta">
+              {lugaresEnComun === 0 && (
+                <li data-falta="lugares">
+                  <a href="/lugares">
+                    <span>
+                      <b>La ruta por ciudades.</b>{' '}
+                      {sellaron.length === 0
+                        ? 'Nadie ha sellado lugares todavía.'
+                        : sellaron.length === 1
+                          ? `Solo ${sellaron[0].id === yo.id ? 'tú has' : `${sellaron[0].nombre} ha`} sellado lugares.`
+                          : 'Todavía no hay lugares que quieran dos o más.'}{' '}
+                      Con lugares en común sale el orden de las ciudades y si el JR Pass sale a cuenta.
+                    </span>
+                    <span class="ir" aria-hidden="true">→</span>
+                  </a>
+                </li>
+              )}
+              {sinPasaporte.length > 0 && (
+                <li data-falta="pasaporte">
+                  <a href="/requisitos">
+                    <span>
+                      <b>Los pasaportes.</b> {sinPasaporte.length === 1 ? 'Falta' : 'Faltan'} {nombres(sinPasaporte)}: es lo que más se demora y sin él no
+                      hay visa.
+                    </span>
+                    <span class="ir" aria-hidden="true">→</span>
+                  </a>
+                </li>
+              )}
+              <li data-falta="grupo">
+                <span>
+                  <span>
+                    <b>El grupo completo.</b> Van {n} de 4–5. Si se suma alguien, las fechas se vuelven a calcular con sus meses y
+                    sus votos.
+                  </span>
+                </span>
+              </li>
+              {!VISA_EEUU_TODOS && (
+                <li data-falta="visa-eeuu">
+                  <span>
+                    <span>
+                      <b>La visa americana.</b> Si resulta que todos la tienen, se abren las rutas por Estados Unidos, que suelen
+                      ser las más baratas.
+                    </span>
+                  </span>
+                </li>
+              )}
+            </ul>
+          </div>
+        </section>
+      </>
+    )
+  }
+
+  <section class="sec">
+    <header>
+      <span class="mono">Nota</span>
+      <h2>Cómo se arma</h2>
+    </header>
+    <div class="reglas">
+      <p>
+        <b>Fechas.</b> Se toma la ventana que va adelante en Decisiones y los meses en que pueden todos. Ahí se buscan
+        tramos de {DIAS_VIAJE} días: el primero que cabe, el último y el que menos días hábiles gasta en Colombia,
+        contando los festivos. Se pueden cerrar cuando todos votaron esa ventana y nadie dijo «No puedo»; cualquiera las
+        cierra o las reabre, y queda quién fue.
+      </p>
+      <p>
+        <b>Vuelos.</b> Salen las rutas que no piden visas que tarden meses: la americana queda por fuera. Canadá
+        sí, porque su visa de tránsito sale en semanas; a quien la marque le aparece el trámite en el orden. Los precios son de un buscador, con la
+        fecha en que se vieron: sirven para hacerse una idea, no para presupuestar al peso.
+      </p>
+      <p>
+        <b>El orden.</b> Visa, tiquetes y boletas se cuentan hacia atrás desde la salida. Lo de la visa
+        está{' '}<b>por confirmar</b> en la Embajada. Las boletas que se agotan salen solo para los lugares que alguien selló.
+      </p>
+    </div>
+  </section>
+
+  <section class="sec">
+    <header>
+      <span class="mono">Fuentes</span>
+      <h2>De dónde sale esto</h2>
+    </header>
+    <ul class="fuentes">
+      {
+        FUENTES_PLAN.map(([t, u]) => (
+          <li>
+            <a href={u} rel="noopener">{t}</a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</Base>
+
+<script>
+  import '../scripts/plan';
+</script>
+
+<style>
+  ul,
+  ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .aside {
+    color: var(--ink-soft);
+    font-size: 0.92rem;
+    margin-top: 0.8rem;
+  }
+  .aside a {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .cuerpo {
+    min-width: 0;
+  }
+  .nota {
+    color: var(--ink-soft);
+    font-size: 0.95rem;
+    margin: 0 0 1.2rem;
+    max-width: 60ch;
+  }
+  .cuerpo > .nota:last-child {
+    margin: 1.2rem 0 0;
+  }
+  .nota a {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .ojo {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.25rem 1rem;
+    align-items: baseline;
+    max-width: none;
+    margin: 0;
+    padding: 0.85rem 1.1rem;
+    border: 1px dashed var(--ink);
+    background: var(--paper-2);
+  }
+  .ojo .mono {
+    color: var(--shu-tinta);
+  }
+  .ojo a {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .fila-sellos {
+    display: inline-flex;
+    align-items: center;
+  }
+  .error {
+    margin: 0.8rem 0 0;
+    color: var(--shu-tinta);
+    font-size: 0.7rem;
+  }
+
+  /* ───── el acta: el mismo boleto de Decisiones ───── */
+  .acta {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin: 0;
+    border-bottom: 1px solid var(--ink);
+    background: var(--paper-2);
+  }
+  .acta > div {
+    min-width: 0;
+    padding: 1rem 1rem 1.1rem 1.25rem;
+    border-right: 1px dashed var(--ink);
+  }
+  .acta > div:first-child {
+    padding-left: var(--gutter);
+  }
+  .acta > div:last-child {
+    border-right: 0;
+  }
+  .acta dt {
+    color: var(--ink-soft);
+  }
+  .acta dd {
+    margin: 0.3rem 0 0;
+  }
+  .acta strong {
+    display: block;
+    font-family: var(--f-display);
+    font-weight: 700;
+    font-size: clamp(1.6rem, 3.2vw, 2.6rem);
+    line-height: 1.1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .acta dd > span {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--ink-soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ───── sin sesión ───── */
+  .sin-sesion {
+    padding-block: 2rem;
+    border-bottom: 1px solid var(--ink);
+  }
+  .sin-sesion p {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 1rem;
+    margin: 0;
+    max-width: none;
+    padding: 0.9rem 1.1rem;
+    border: 1px dashed var(--ink);
+    font-family: var(--f-display);
+    font-size: 1.2rem;
+  }
+  .sin-sesion button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: var(--f-body);
+    font-size: 1rem;
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-color: var(--shu);
+    text-underline-offset: 0.2em;
+  }
+
+  /* ───── 01 · los tramos: boletos de tren ───── */
+  .tramos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    border-top: 1px solid var(--ink);
+    border-left: 1px solid var(--ink);
+  }
+  .tramo {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 1.1rem 1.25rem 1.2rem;
+    border-right: 1px solid var(--ink);
+    border-bottom: 1px solid var(--ink);
+  }
+  .tramo.cerrado {
+    max-width: 34rem;
+    border: 1px solid var(--ink);
+    background: var(--paper-2);
+    box-shadow: 6px 6px 0 var(--ink);
+  }
+  .motivo {
+    margin: 0;
+    color: var(--shu-tinta);
+    font-size: 0.66rem;
+    min-height: 2.2em;
+  }
+  .motivo b {
+    font-weight: 500;
+  }
+  .rango {
+    margin: 0.35rem 0 0.2rem;
+    font-size: clamp(2rem, 3.6vw, 2.7rem);
+    line-height: 1.05;
+    white-space: nowrap;
+  }
+  .anio {
+    font-size: 0.5em;
+    color: var(--ink-soft);
+  }
+  .dias {
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: 0.66rem;
+  }
+  .hechos {
+    flex: 1;
+    display: grid;
+    align-content: start;
+    gap: 0.45rem;
+    margin: 1rem 0 0;
+    padding-top: 0.8rem;
+    border-top: 1px dashed var(--ink);
+    font-size: 0.95rem;
+  }
+  .hechos li {
+    padding-left: 0.9rem;
+    text-indent: -0.9rem;
+  }
+  .hechos li::before {
+    content: '・';
+    color: var(--shu);
+  }
+  .hechos b {
+    font-family: var(--f-display);
+    font-size: 1.15rem;
+  }
+  .tramo .pie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem 1rem;
+    margin-top: 1.1rem;
+  }
+  .tramo .pie a {
+    font-weight: 700;
+    font-size: 0.92rem;
+    color: var(--ink);
+  }
+  .hanko-cierre {
+    position: absolute;
+    top: -0.9rem;
+    right: 1rem;
+    display: grid;
+    place-items: center;
+    width: 3.6rem;
+    height: 3.6rem;
+    border: 3px solid var(--shu);
+    border-radius: 50%;
+    color: var(--shu);
+    font-family: var(--f-display);
+    font-weight: 800;
+    font-size: 1.9rem;
+    background: var(--paper);
+    transform: rotate(-8deg);
+  }
+
+  /* ───── 02 · vuelos ───── */
+  .ruta {
+    display: grid;
+    grid-template-columns: minmax(10rem, 14rem) 1fr;
+    gap: 0.8rem 1.5rem;
+    padding: 1.2rem 0;
+    border-bottom: 1px solid var(--hair);
+  }
+  .ruta:first-child {
+    padding-top: 0;
+  }
+  .ruta .cab {
+    display: grid;
+    justify-items: start;
+    align-content: start;
+    gap: 0.4rem;
+  }
+  .ruta h3 {
+    font-size: 1.3rem;
+    line-height: 1.2;
+  }
+  /* el camino, como un mapa de metro: estaciones unidas por la línea */
+  .camino {
+    display: flex;
+    align-items: flex-start;
+    margin: 0 0 0.2rem;
+  }
+  .camino li {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    padding-top: 1.1rem;
+    font-size: 0.85rem;
+    line-height: 1.25;
+  }
+  .camino li:last-child {
+    flex: 0 0 auto;
+  }
+  .camino li::before {
+    content: '';
+    position: absolute;
+    top: 0.2rem;
+    left: 0;
+    width: 0.6rem;
+    height: 0.6rem;
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    background: var(--paper);
+    z-index: 1;
+  }
+  .camino li:last-child::before {
+    background: var(--shu);
+    border-color: var(--shu);
+  }
+  .camino li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 0.5rem;
+    left: 0.3rem;
+    right: 0;
+    border-top: 2px solid var(--ink);
+  }
+  .ruta .camino,
+  .ruta .datos {
+    grid-column: 2;
+  }
+  .datos {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.8rem 1.2rem;
+    margin: 0;
+  }
+  .datos dt {
+    color: var(--ink-soft);
+    font-size: 0.62rem;
+  }
+  .datos dd {
+    margin: 0.2rem 0 0;
+    font-size: 0.9rem;
+  }
+  .datos strong {
+    display: block;
+    font-family: var(--f-display);
+    font-size: 1.35rem;
+    line-height: 1.15;
+  }
+  .datos dd span {
+    color: var(--ink-soft);
+    font-size: 0.85rem;
+  }
+  /* «Me sirve»: el botón y los sellos de todos (los que faltan, en tenue: el espacio ya está) */
+  .sirve {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+    padding-top: 0.7rem;
+    border-top: 1px dashed var(--hair);
+  }
+  .fuera {
+    display: grid;
+    gap: 0.35rem;
+    margin: 1.2rem 0;
+    font-size: 0.92rem;
+    color: var(--ink-soft);
+  }
+  .fuera li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.8rem;
+  }
+  .fuera s {
+    font-family: var(--f-display);
+    font-weight: 700;
+    color: var(--ink);
+    text-decoration-color: var(--shu);
+    text-decoration-thickness: 2px;
+  }
+
+  /* ───── 03 · la línea de tiempo ───── */
+  .linea {
+    position: relative;
+  }
+  .paso {
+    display: grid;
+    grid-template-columns: 7rem 1fr;
+    gap: 0 1.5rem;
+  }
+  .paso[hidden],
+  .paso .poner[hidden] {
+    display: none;
+  }
+  .cuando {
+    position: relative;
+    margin: 0;
+    padding: 0.15rem 1.2rem 1.6rem 0;
+    border-right: 2px solid var(--ink);
+    text-align: right;
+  }
+  .paso:last-child .cuando {
+    border-right-style: dashed;
+  }
+  .cuando::after {
+    content: '';
+    position: absolute;
+    top: 0.45rem;
+    right: -0.42rem;
+    width: 0.7rem;
+    height: 0.7rem;
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    background: var(--paper);
+  }
+  .hecho .cuando::after {
+    background: var(--ink);
+  }
+  .proximo .cuando::after {
+    border-color: var(--shu);
+    background: var(--shu);
+  }
+  .cuando b {
+    display: block;
+    font-family: var(--f-display);
+    font-size: 1.25rem;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .cuando b.sin {
+    font-size: 1rem;
+    white-space: normal;
+  }
+  .cuando .mono {
+    color: var(--ink-soft);
+    font-size: 0.62rem;
+  }
+  .que {
+    padding-bottom: 1.6rem;
+  }
+  .que h3 {
+    font-size: 1.2rem;
+    line-height: 1.25;
+    margin: 0 0 0.3rem;
+  }
+  .que p {
+    margin: 0;
+    font-size: 0.95rem;
+  }
+  .lo-proximo {
+    display: block;
+    margin-bottom: 0.2rem;
+    color: var(--shu-tinta);
+    font-size: 0.62rem;
+  }
+  .proximo .que h3 {
+    color: var(--shu-tinta);
+  }
+  .hecho .que {
+    color: var(--ink-soft);
+  }
+  .pie-paso {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 1rem;
+    margin-top: 0.6rem;
+    min-height: 2.2rem;
+  }
+  .quieren {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .quieren .mono {
+    color: var(--ink-soft);
+    font-size: 0.62rem;
+  }
+
+  /* ───── 04 · costos ───── */
+  .costos li {
+    display: grid;
+    grid-template-columns: minmax(10rem, 14rem) minmax(9rem, 13rem) 1fr;
+    gap: 0.3rem 1.5rem;
+    align-items: baseline;
+    padding: 0.9rem 0;
+    border-bottom: 1px solid var(--hair);
+  }
+  .costos li:first-child {
+    padding-top: 0;
+  }
+  .que-es {
+    font-family: var(--f-display);
+    font-weight: 700;
+    font-size: 1.05rem;
+  }
+  .costos strong {
+    font-family: var(--f-display);
+    font-size: 1.35rem;
+    white-space: nowrap;
+  }
+  .costos .chip {
+    justify-self: start;
+  }
+  .costos p {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--ink-soft);
+    max-width: 70ch;
+  }
+  .por-armar strong {
+    color: var(--ink-soft);
+  }
+
+  /* ───── 05 · lo que falta ───── */
+  .falta {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .falta li > a,
+  .falta li > span {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.8rem 1rem;
+    border: 1px dashed var(--ink);
+    color: var(--ink);
+    text-decoration: none;
+    font-size: 0.98rem;
+  }
+  .falta li > a:hover {
+    background: var(--paper-2);
+  }
+  .falta b {
+    font-family: var(--f-display);
+  }
+  .falta .ir {
+    color: var(--shu);
+    font-weight: 700;
+  }
+
+  .reglas p {
+    margin: 0 0 1rem;
+    max-width: 70ch;
+  }
+  .fuentes li {
+    padding: 0.45rem 0;
+    border-bottom: 1px solid var(--hair);
+    font-size: 0.95rem;
+  }
+
+  @media (max-width: 720px) {
+    .acta {
+      grid-template-columns: 1fr 1fr;
+    }
+    .acta > div,
+    .acta > div:first-child {
+      padding: 0.8rem var(--gutter);
+      border-right: 0;
+      border-bottom: 1px dashed var(--ink);
+    }
+    .acta > div:nth-child(odd) {
+      border-right: 1px dashed var(--ink);
+    }
+    .acta > div:nth-last-child(-n + 2) {
+      border-bottom: 0;
+    }
+    .ojo {
+      grid-template-columns: 1fr;
+    }
+    .ruta {
+      grid-template-columns: 1fr;
+    }
+    .ruta .camino,
+    .ruta .datos,
+    .sirve {
+      grid-column: 1;
+    }
+    .datos {
+      grid-template-columns: 1fr;
+    }
+    .paso {
+      grid-template-columns: 5.2rem 1fr;
+      gap: 0 1rem;
+    }
+    .cuando {
+      padding-right: 0.9rem;
+    }
+    .cuando b {
+      font-size: 1.05rem;
+    }
+    .costos li {
+      grid-template-columns: 1fr auto;
+    }
+    .que-es {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

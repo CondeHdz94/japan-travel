@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import { RUTAS } from '../data/rutas';
 
 type Estado = 'ok' | 'warn';
 const E = { ok: 'Confirmado', warn: 'Por confirmar' } as const;
@@ -37,50 +38,8 @@ const visa: { t: string; d: string; e: Estado }[] = [
   },
 ];
 
-const rutas: { via: string; cod: string; d: string; e: Estado; veredicto: string; tono: string }[] = [
-  {
-    via: 'Estados Unidos',
-    cod: 'MIA · DFW · LAX',
-    d: 'Suelen ser los tiquetes más baratos, pero EE. UU. exige visa incluso para hacer escala. Nadie del grupo la tiene.',
-    e: 'ok',
-    veredicto: 'Descartada',
-    tono: 'warn',
-  },
-  {
-    via: 'Europa',
-    cod: 'MAD · CDG · AMS · FRA',
-    d: 'Colombianos entran sin visa al espacio Schengen. Bogotá–Madrid/París/Ámsterdam/Fráncfort y de ahí a Tokio. Viaje largo (28–35 h). El permiso ETIAS de la Unión Europea todavía no tiene fecha de arranque: revisar antes de comprar.',
-    e: 'warn',
-    veredicto: 'La más segura',
-    tono: 'ok',
-  },
-  {
-    via: 'Estambul',
-    cod: 'IST',
-    d: 'Turkish Airlines vuela desde Bogotá y conecta a Tokio. Según Cancillería, Turquía no exige visa ni visa de tránsito a colombianos.',
-    e: 'warn',
-    veredicto: 'Buena alternativa',
-    tono: 'ok',
-  },
-  {
-    via: 'Ciudad de México',
-    cod: 'MEX',
-    d: 'Aeroméxico tiene vuelo directo México–Tokio: es la ruta más corta. No piden visa, pero hay que llenar un prerregistro electrónico obligatorio antes de viajar, y los controles a colombianos son duros (más de 50.000 inadmitidos en 2024).',
-    e: 'warn',
-    veredicto: 'Corta, con riesgo',
-    tono: 'soft',
-  },
-  {
-    via: 'Canadá',
-    cod: 'YYZ · YVR',
-    d: 'Colombia está en la lista de países que necesitan visa para Canadá: hasta para una escala de 48 horas o menos se necesita visa de tránsito. No aplica ningún programa de tránsito sin visa.',
-    e: 'ok',
-    veredicto: 'Trámite extra',
-    tono: 'soft',
-  },
-];
-
-const papeles = [
+const rutas = RUTAS;
+const papeles: { id: string; t: string; d: string; ruta?: string }[] = [
   { id: 'pasaporte', t: 'Pasaporte', d: 'Vigente, con al menos 6 meses de sobra a la fecha del viaje y hojas libres.' },
   { id: 'visa', t: 'Visa japonesa', d: 'Aprobada y estampada antes de comprar nada no reembolsable.' },
   { id: 'tiquetes', t: 'Tiquetes', d: 'Ida y regreso; inmigración puede pedir el de salida.' },
@@ -88,6 +47,13 @@ const papeles = [
   { id: 'seguro', t: 'Seguro de viaje', d: 'No es obligatorio, pero la salud en Japón es cara. Muy recomendado.' },
   { id: 'vjw', t: 'Visit Japan Web', d: 'Registro en línea de inmigración y aduana; da un QR para el aeropuerto.' },
   { id: 'plata', t: 'Plata', d: 'Tarjeta sin cobro por compras internacionales y algo de yenes en efectivo.' },
+  // solo de quienes van por Canadá: lo marcan en Plan («Me sirve»). Los demás ven quién ya la tiene
+  {
+    id: 'visa-canada',
+    t: 'Visa de tránsito canadiense',
+    d: 'Solo para los que van por Toronto: se pide aunque no se salga del aeropuerto. Sale en semanas.',
+    ruta: 'canada',
+  },
 ];
 
 const fuentes = [
@@ -184,12 +150,26 @@ const fuentes = [
               <span class="mono">{String(i + 1).padStart(2, '0')}</span>
               <h3>{p.t}</h3>
               <p>{p.d}</p>
-              <div class="tengo">
-                <button type="button" class="poner" data-poner="1" aria-pressed="false">
-                  Ya lo tengo
-                </button>
-                <span data-sellos data-fantasmas />
-              </div>
+              {p.ruta ? (
+                <div class="tengo">
+                  <span class="hueco">
+                    <button type="button" class="poner" data-poner="1" aria-pressed="false" data-solo-mio={`ruta:${p.ruta}`} hidden>
+                      Ya la tengo
+                    </button>
+                    <a class="solo-ruta mono" href="/plan#vuelos-t" title="Se marca en Plan, en «Por dónde volar»" data-solo-mio={`!ruta:${p.ruta}`}>
+                      ¿Vas por Canadá? Márcalo →
+                    </a>
+                  </span>
+                  <span class="de-ruta" data-sellos data-fantasmas data-solo-de={`ruta:${p.ruta}`} />
+                </div>
+              ) : (
+                <div class="tengo">
+                  <button type="button" class="poner" data-poner="1" aria-pressed="false">
+                    Ya lo tengo
+                  </button>
+                  <span data-sellos data-fantasmas />
+                </div>
+              )}
             </li>
           ))
         }
@@ -293,6 +273,29 @@ const fuentes = [
     margin-top: 1rem;
     padding-top: 0.8rem;
     border-top: 1px dashed var(--ink);
+  }
+  /* el botón y el aviso van en el mismo hueco, que mide lo del más alto: cambiar uno por otro no
+     mueve nada. Y los sellos guardan su alto aunque nadie vaya por Canadá */
+  .hueco {
+    display: grid;
+  }
+  .hueco > * {
+    grid-area: 1 / 1;
+    justify-self: start;
+    align-self: center;
+  }
+  .hueco > [hidden] {
+    display: inline-flex;
+    visibility: hidden;
+  }
+  .solo-ruta {
+    white-space: nowrap;
+    font-size: 0.66rem;
+    letter-spacing: 0.06em;
+    color: var(--ink-soft);
+  }
+  .de-ruta {
+    min-height: 2.4rem;
   }
   .papeles > li > .mono {
     color: var(--shu-tinta);

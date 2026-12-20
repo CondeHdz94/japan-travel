@@ -28,7 +28,7 @@ export async function vaciarBase() {
   mkdirSync('.data', { recursive: true });
   const c = createClient({ url: BASE_DATOS });
   try {
-    for (const tabla of ['vistos', 'marcas', 'lugares', 'personas']) {
+    for (const tabla of ['cierres', 'vistos', 'marcas', 'lugares', 'personas']) {
       for (let intento = 0; ; intento++) {
         try {
           await c.execute(`DELETE FROM ${tabla}`);

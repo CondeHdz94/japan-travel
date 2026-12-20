@@ -6,6 +6,10 @@
 //   data-sellos               aquí se pintan los sellos de quienes marcaron
 //     data-valor="n"            …solo los que marcaron ese valor
 //     data-fantasmas            …y los que faltan, en tenue
+//     data-solo-de="tipo:clave" …solo de quienes marcaron eso (p. ej. la visa canadiense, solo
+//                                 de quienes van por Canadá)
+//   data-solo-mio="tipo:clave"  se ve solo si yo marqué eso («!tipo:clave»: solo si no lo marqué)
+//   data-si-alguien="tipo:clave" se ve solo si alguien del grupo marcó eso
 //   data-entrar               abre el registro
 //   data-mi-sello             aquí va mi sello, recto (vacío sin sesión): la ficha «Mis sellos» de Lugares
 //
@@ -310,7 +314,9 @@ function pintar(animar = false) {
         if (!('sale' in n.dataset)) puestos.set(n.dataset.k ?? '', n);
 
       const nodos: HTMLElement[] = [];
+      const solo = zona.dataset.soloDe?.split(':');
       E.personas.forEach((p) => {
+        if (solo && !marco(p.id, solo[0], solo[1])) return;
         const v = valorDe(p.id, t, c);
         const cuenta = v !== undefined && (filtro === undefined || v === Number(filtro));
         const fantasma = !cuenta;
@@ -356,8 +362,26 @@ function pintar(animar = false) {
     }
   }
 
+  // lo que depende de otra marca: mío o de alguien
+  for (const el of document.querySelectorAll<HTMLElement>('[data-solo-mio]')) {
+    const no = el.dataset.soloMio!.startsWith('!');
+    const [st, sc] = el.dataset.soloMio!.replace('!', '').split(':');
+    // sin sesión: se ve lo de «si no lo marqué» (el aviso), no lo de «si lo marqué» (el botón)
+    el.hidden = E.yo ? marco(E.yo.id, st, sc) === no : !no;
+  }
+  for (const el of document.querySelectorAll<HTMLElement>('[data-si-alguien]')) {
+    const [st, sc] = el.dataset.siAlguien!.split(':');
+    el.hidden = !E.personas.some((p) => marco(p.id, st, sc));
+  }
+
   pintarPasajeros(ini);
 }
+
+/** ¿Marcó eso (con cualquier valor que no sea «no»)? */
+const marco = (p: number, t: string, c: string) => {
+  const v = valorDe(p, t, c);
+  return v !== undefined && v !== 0;
+};
 
 /** La casilla «Pasajeros» del boleto: un sello por viajero, en orden de llegada. */
 function pintarPasajeros(ini: Map<number, string>) {

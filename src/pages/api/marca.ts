@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { MESES, PAPELES, VENTANAS } from '../../data/claves';
+import { MESES, PAPELES, PAPELES_DE_RUTA, RUTAS_ID, VENTANAS } from '../../data/claves';
 import { SEMILLAS } from '../../data/lugares';
 import { db } from '../../lib/db';
 import { json, sesion } from '../../lib/sesion';
@@ -14,8 +14,9 @@ const PROPUESTO = /^u(\d{1,9})$/;
 const TIPOS: Record<string, { valores: number[]; existe: (clave: string) => boolean }> = {
   mes: { valores: [1], existe: (c) => MESES.includes(c) }, // puedo viajar ese mes
   ventana: { valores: [0, 1, 2], existe: (c) => VENTANAS.includes(c) }, // no puedo · me sirve · me encanta
-  papel: { valores: [1], existe: (c) => PAPELES.includes(c) }, // ya lo tengo
+  papel: { valores: [1], existe: (c) => PAPELES.includes(c) || PAPELES_DE_RUTA.includes(c) }, // ya lo tengo
   lugar: { valores: [1], existe: (c) => CATALOGO.has(c) || PROPUESTO.test(c) }, // quiero ir
+  ruta: { valores: [1], existe: (c) => RUTAS_ID.includes(c) }, // me sirve esa ruta de vuelo
 };
 
 export const POST: APIRoute = async ({ request, cookies }) => {

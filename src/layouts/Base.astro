@@ -102,6 +102,18 @@ const tarjeta = new URL('/tarjeta.png', Astro.site ?? Astro.url).href;
             ))
           }
         </nav>
+        <script is:inline>
+          // en el celular las secciones se deslizan: si la actual quedó por fuera, arranca corrida
+          // hasta mostrarla (antes de pintar, para que no se vea el salto)
+          {
+            const n = document.currentScript.previousElementSibling;
+            const a = n.querySelector('[aria-current]');
+            if (a && n.scrollWidth > n.clientWidth) {
+              const sobra = a.getBoundingClientRect().right - n.getBoundingClientRect().right + parseFloat(getComputedStyle(n).paddingRight);
+              if (sobra > 0) n.scrollLeft = sobra;
+            }
+          }
+        </script>
         <div id="quien" class="quien"></div>
       </header>
 

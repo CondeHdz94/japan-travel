@@ -204,13 +204,14 @@ test.describe('fotos del catálogo', () => {
 });
 
 test.describe('secciones', () => {
-  test('siete, numeradas en orden, cuatro abiertas', () => {
+  test('siete, numeradas en orden, cinco abiertas', () => {
     expect(secciones.map((s) => s.n)).toEqual(['01', '02', '03', '04', '05', '06', '07']);
     expect(secciones.filter((s) => s.href).map((s) => s.href)).toEqual([
       '/cuando-ir',
       '/requisitos',
       '/lugares',
       '/decisiones',
+      '/plan',
     ]);
   });
 });

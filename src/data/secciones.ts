@@ -42,10 +42,11 @@ export const secciones: Seccion[] = [
   },
   {
     n: '05',
-    kanji: '道',
-    lectura: 'michi',
-    titulo: 'Itinerario',
-    desc: 'Día por día: ciudades, trenes, hospedajes y reservas.',
+    kanji: '計',
+    lectura: 'keikaku',
+    titulo: 'Plan',
+    desc: 'Lo que sale de lo votado: fechas posibles, por dónde volar, qué hacer y cuándo, y lo que cuesta.',
+    href: '/plan',
   },
   {
     n: '06',

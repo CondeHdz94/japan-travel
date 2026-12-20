@@ -21,6 +21,8 @@ export const POST: APIRoute = async ({ cookies }) => {
       { sql: 'DELETE FROM lugares WHERE persona = ?', args: [yo] },
       { sql: 'DELETE FROM marcas WHERE persona = ?', args: [yo] },
       { sql: 'DELETE FROM vistos WHERE persona = ? OR otro = ?', args: [yo, yo] },
+      // lo que cerró sigue cerrado, pero ya sin su nombre
+      { sql: 'UPDATE cierres SET persona = NULL WHERE persona = ?', args: [yo] },
       { sql: 'DELETE FROM personas WHERE id = ?', args: [yo] },
     ],
     'write',

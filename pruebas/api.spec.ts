@@ -504,6 +504,7 @@ test.describe('marca', () => {
       ['ventana', 'navidad'],
       ['papel', 'cedula'],
       ['lugar', 'no-existe'],
+      ['ruta', 'panama'],
     ];
     for (const [tipo, clave] of inventadas)
       expect((await ana.marcar(tipo, clave, 1)).status(), `${tipo}:${clave}`).toBe(400);
@@ -519,7 +520,12 @@ test.describe('marca', () => {
     for (const c of ventanas) expect((await ana.marcar('ventana', c, 2)).status(), c).toBe(200);
     for (const c of papeles) expect((await ana.marcar('papel', c, 1)).status(), c).toBe(200);
     for (const l of SEMILLAS) expect((await ana.marcar('lugar', l.id, 1)).status(), l.id).toBe(200);
-    expect((await ana.estado()).marcas).toHaveLength(12 + 6 + 7 + SEMILLAS.length);
+    const rutas = ['europa', 'estambul', 'mexico', 'canada'];
+    for (const c of rutas) expect((await ana.marcar('ruta', c, 1)).status(), c).toBe(200);
+    expect((await ana.marcar('ruta', 'canada', 2)).status(), 'ruta solo acepta 1').toBe(400);
+    // el papel que solo pide una ruta: se marca en Plan
+    expect((await ana.marcar('papel', 'visa-canada', 1)).status()).toBe(200);
+    expect((await ana.estado()).marcas).toHaveLength(12 + 6 + 7 + SEMILLAS.length + rutas.length + 1);
   });
 
   test('no se puede sellar un lugar propuesto que no existe (o que ya quitaron)', async ({ grupo }) => {
@@ -935,5 +941,55 @@ test.describe('páginas y archivos', () => {
 
   test('el favicon existe', async ({ grupo }) => {
     expect((await (await grupo.anonimo()).get('/favicon.svg')).status()).toBe(200);
+  });
+});
+
+test.describe('cerrar las fechas', () => {
+  /** Dos viajeros que votaron Otoño y pueden en noviembre: las fechas ya se pueden cerrar. */
+  async function listos(grupo: Parameters<Parameters<typeof test>[2]>[0]['grupo']) {
+    const ana = await grupo.entrar('Ana');
+    const beto = await grupo.entrar('Beto');
+    for (const v of [ana, beto]) {
+      await v.marcar('ventana', 'otono', 2);
+      await v.marcar('mes', 'nov', 1);
+    }
+    return { ana, beto };
+  }
+  const plan = async (v: { api: { get: (u: string) => Promise<{ text(): Promise<string> }> } }) => (await v.api.get('/plan')).text();
+
+  test('sin sesión no se cierra nada', async ({ grupo }) => {
+    const a = await grupo.anonimo();
+    expect((await a.post('/api/cerrar', { data: { tema: 'fechas', valor: '2027-11-01' } })).status()).toBe(401);
+  });
+
+  test('rechaza temas, fechas y tramos que no existen', async ({ grupo }) => {
+    const { ana } = await listos(grupo);
+    expect((await ana.api.post('/api/cerrar', { data: { tema: 'ventana', valor: '2027-11-01' } })).status()).toBe(400);
+    expect((await ana.api.post('/api/cerrar', { data: { tema: 'fechas', valor: 'mañana' } })).status()).toBe(400);
+    // una fecha bien escrita pero que no es ninguno de los tramos propuestos
+    expect((await ana.api.post('/api/cerrar', { data: { tema: 'fechas', valor: '2027-11-03' } })).status()).toBe(409);
+  });
+
+  test('no se cierra mientras falte el voto de alguien', async ({ grupo }) => {
+    const { ana } = await listos(grupo);
+    await grupo.entrar('Caro');
+    const r = await ana.api.post('/api/cerrar', { data: { tema: 'fechas', valor: '2027-11-01' } });
+    expect(r.status()).toBe(409);
+    expect((await r.json()).error).toContain('todos');
+  });
+
+  test('cualquiera cierra y cualquiera reabre; quien se borra deja el cierre sin nombre', async ({ grupo }) => {
+    const { ana, beto } = await listos(grupo);
+    expect((await ana.api.post('/api/cerrar', { data: { tema: 'fechas', valor: '2027-11-01' } })).status()).toBe(200);
+    expect(await plan(beto)).toMatch(/Cerradas por <b[^>]*>Ana<\/b>/);
+
+    expect((await beto.api.post('/api/cerrar', { data: { tema: 'fechas', valor: null } })).status()).toBe(200);
+    expect(await plan(ana)).not.toContain('tramo cerrado');
+
+    await ana.api.post('/api/cerrar', { data: { tema: 'fechas', valor: '2027-11-16' } });
+    await ana.api.post('/api/borrarme');
+    const html = await plan(beto);
+    expect(html).toContain('tramo cerrado');
+    expect(html).not.toContain('Ana');
   });
 });

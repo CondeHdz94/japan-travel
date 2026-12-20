@@ -1,7 +1,7 @@
 // Cada página por fuera: que cargue limpia, que no se desborde, que los enlaces sirvan
 // y que la entrada animada del Inicio nunca deje la portada tapada.
 
-import { MESES, PAPELES, VENTANAS } from '../src/data/claves';
+import { MESES, PAPELES, PAPELES_DE_RUTA, VENTANAS } from '../src/data/claves';
 import { SEMILLAS } from '../src/data/lugares';
 import { abrir, desborde, entrarEn, expect, test } from './ayudas';
 
@@ -11,6 +11,7 @@ const PAGINAS = [
   { ruta: '/requisitos', titulo: 'Requisitos', h1: /Requisitos/ },
   { ruta: '/lugares', titulo: 'Lugares', h1: /Lugares/ },
   { ruta: '/decisiones', titulo: 'Decisiones', h1: /Decisiones/ },
+  { ruta: '/plan', titulo: 'Plan', h1: /Plan/ },
 ];
 
 // la entrada del Inicio tiene sus propias pruebas; en las demás estorba
@@ -42,11 +43,11 @@ for (const p of PAGINAS) {
       });
     }
 
-    test('cabecera: marca, cuatro secciones y la actual resaltada', async ({ page }) => {
+    test('cabecera: marca, cinco secciones y la actual resaltada', async ({ page }) => {
       await abrir(page, p.ruta, 'no');
       await expect(page.locator('header.top a.mark')).toHaveAttribute('href', '/');
       const nav = page.locator('header.top nav a');
-      await expect(nav).toHaveText(['Cuándo ir', 'Requisitos', 'Lugares', 'Decisiones']);
+      await expect(nav).toHaveText(['Cuándo ir', 'Requisitos', 'Lugares', 'Decisiones', 'Plan']);
       const actual = page.locator('header.top nav a[aria-current=page]');
       if (p.ruta === '/') await expect(actual).toHaveCount(0);
       else await expect(actual).toHaveAttribute('href', p.ruta);
@@ -106,27 +107,28 @@ for (const p of PAGINAS) {
 }
 
 test.describe('Inicio', () => {
-  test('boleto con cinco datos e índice con siete secciones (cuatro abiertas, tres «Pronto»)', async ({ page }) => {
+  test('boleto con cinco datos e índice con siete secciones (cinco abiertas, dos «Pronto»)', async ({ page }) => {
     await abrir(page, '/', 'no');
     await expect(page.locator('.boleto > div')).toHaveCount(5);
     await expect(page.locator('.boleto strong')).toHaveText(['CLO', 'TYO', '2027', '4–5', '14.400']);
     await expect(page.locator('.indice li')).toHaveCount(7);
     const abiertas = page.locator('.indice a.fila');
-    await expect(abiertas).toHaveCount(4);
+    await expect(abiertas).toHaveCount(5);
     expect(await abiertas.evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual([
       '/cuando-ir',
       '/requisitos',
       '/lugares',
       '/decisiones',
+      '/plan',
     ]);
     const pronto = page.locator('.indice div.fila.off');
-    await expect(pronto).toHaveCount(3);
-    await expect(pronto.locator('.go')).toHaveText(['Pronto', 'Pronto', 'Pronto']);
+    await expect(pronto).toHaveCount(2);
+    await expect(pronto.locator('.go')).toHaveText(['Pronto', 'Pronto']);
     expect(await pronto.evaluateAll((ds) => ds.some((d) => d.hasAttribute('href')))).toBe(false);
   });
 
   test('desde el índice se llega a cada sección', async ({ page }) => {
-    for (const [i, ruta] of ['/cuando-ir', '/requisitos', '/lugares', '/decisiones'].entries()) {
+    for (const [i, ruta] of ['/cuando-ir', '/requisitos', '/lugares', '/decisiones', '/plan'].entries()) {
       await abrir(page, '/', 'no');
       await page.locator('.indice a.fila').nth(i).click();
       await expect(page).toHaveURL(new RegExp(`${ruta}$`));
@@ -268,13 +270,13 @@ test.describe('contenido de Cuándo ir', () => {
 });
 
 test.describe('contenido de Requisitos', () => {
-  test('seis puntos de visa, cinco rutas, siete papeles y sus fuentes', async ({ page }) => {
+  test('seis puntos de visa, cinco rutas, ocho papeles y sus fuentes', async ({ page }) => {
     await abrir(page, '/requisitos', 'no');
     await expect(page.locator('.lista > li')).toHaveCount(6);
     await expect(page.locator('.rutas > li')).toHaveCount(5);
-    await expect(page.locator('.papeles > li')).toHaveCount(7);
+    await expect(page.locator('.papeles > li')).toHaveCount(8);
     expect(await page.locator('.papeles [data-marca]').evaluateAll((es) => es.map((e) => e.getAttribute('data-marca')))).toEqual(
-      PAPELES.map((p) => `papel:${p}`),
+      [...PAPELES, ...PAPELES_DE_RUTA].map((p) => `papel:${p}`),
     );
     await expect(page.locator('.fuentes a')).toHaveCount(10);
   });
