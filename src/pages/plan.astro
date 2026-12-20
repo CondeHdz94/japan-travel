@@ -149,8 +149,8 @@ if (salida && visa && hastaSalida) {
       fecha: visa.pedirDesde,
       titulo: 'Pedir la visa de tránsito de Canadá',
       texto:
-        'Para los que van por Toronto: se pide aunque no se salga del aeropuerto. Se aplica en línea y se dan las huellas en el centro de visas; Canadá calcula unas semanas. Va en paralelo con la japonesa, y sin ella no se compra el tiquete por Canadá.',
-      e: 'warn',
+        'Para los que van por Toronto: se pide aunque no se salga del aeropuerto. Es gratis, se aplica en línea y Canadá dice que la mayoría sale en unas semanas; si piden huellas, hay centro de visas en Cali. Ojo: las dos visas van en el pasaporte y la Embajada del Japón se lo queda 13 días hábiles, así que hay que cuadrar que no se crucen. Sin ella no se compra el tiquete por Canadá.',
+      e: 'ok',
       deRuta: { ruta: porCanada.id, papel: 'visa-canada', dice: 'La necesitan', boton: 'Ya la tengo' },
     });
   for (const r of RESERVAS) {

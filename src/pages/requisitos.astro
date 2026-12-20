@@ -40,7 +40,7 @@ const visa: { t: string; d: string; e: Estado }[] = [
 
 const rutas = RUTAS;
 const papeles: { id: string; t: string; d: string; ruta?: string }[] = [
-  { id: 'pasaporte', t: 'Pasaporte', d: 'Vigente, con al menos 6 meses de sobra a la fecha del viaje y hojas libres.' },
+  { id: 'pasaporte', t: 'Pasaporte', d: 'Vigente y con hojas libres. Japón no publica un mínimo de meses, pero por si la aerolínea o una escala lo piden, mejor que le sobren seis.' },
   { id: 'visa', t: 'Visa japonesa', d: 'Aprobada y estampada antes de comprar nada no reembolsable.' },
   { id: 'tiquetes', t: 'Tiquetes', d: 'Ida y regreso; inmigración puede pedir el de salida.' },
   { id: 'hospedajes', t: 'Hospedajes', d: 'Reservas de todas las noches, a mano en el celular y en papel.' },
@@ -51,14 +51,14 @@ const papeles: { id: string; t: string; d: string; ruta?: string }[] = [
   {
     id: 'visa-canada',
     t: 'Visa de tránsito canadiense',
-    d: 'Solo para los que van por Toronto: se pide aunque no se salga del aeropuerto. Sale en semanas.',
+    d: 'Solo para los que van por Toronto: se pide aunque no se salga del aeropuerto. Gratis, en línea, y la mayoría sale en unas semanas.',
     ruta: 'canada',
   },
 ];
 
 const fuentes = [
   ['Embajada del Japón en Colombia · visa de corta estadía para turismo', 'https://www.colombia.emb-japan.go.jp/itpr_es/turismo.html'],
-  ['Embajada del Japón en Colombia · tránsito (PDF)', 'https://www.colombia.emb-japan.go.jp/files/100398448.pdf'],
+  ['Gobierno de Canadá · visa de tránsito, después de aplicar', 'https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/transit/transit-visa/after-apply-next-steps.html'],
   ['Embajada del Japón en Colombia · preguntas frecuentes de visa', 'https://www.colombia.emb-japan.go.jp/itpr_es/preguntasvisas.html'],
   ['Gobierno de Canadá · tránsito por Canadá', 'https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/transit.html'],
   ['Cancillería · prerregistro para viajar a México', 'https://cancilleria.gov.co/sala-de-prensa/noticias/antes-de-viajar-mexico-diligencie-el-pre-registro'],
