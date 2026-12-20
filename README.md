@@ -26,7 +26,7 @@ No hay framework de interfaz: lo interactivo es TypeScript sin dependencias.
 | `/` | Lista | Portada, «boleto» del viaje con los pasajeros, índice, animación de entrada y llegadas al viaje |
 | `/cuando-ir` | Lista | El año en Tokio mes a mes, cuatro ventanas candidatas para votar, fechas a evitar |
 | `/requisitos` | Lista | Visa, rutas sin visa americana y checklist personal de papeles |
-| `/lugares` | Lista | Catálogo de 183 lugares y eventos por tema, con filtros, votos y propuestas del grupo |
+| `/lugares` | Lista | Catálogo de 196 lugares y eventos por tema, con filtros, votos y propuestas del grupo |
 | `/decisiones` | Lista | Los votos de todos cruzados: ventana que va ganando, meses, lugares fijos, posible reparto de días, papeles y lo que me falta |
 | `/plan` | Lista | Lo que sale de lo votado: tramos de 15 días para cerrar las fechas, rutas sin visa americana (cada uno marca las que le sirven), qué hacer y cuándo, lo que ya tiene precio y lo que falta |
 | Presupuesto, Apps | Pendientes | Aparecen en el índice como «Pronto» |
@@ -284,6 +284,11 @@ en el puerto 4399, con clave y base propias (`.data/pruebas.db`): no leen el `.e
   y quedan en `src/data/articulos.json`. Si `wiki` se usó solo para la foto y el artículo es de
   otra cosa, `sinArticulo: true` deja el nombre sin enlace; si no existe el artículo, también.
 - Para agregar un lugar al catálogo: añadirlo a `SEMILLAS` y correr los dos scripts.
+- La advertencia de un lugar va en `ojo`, nunca metida en `desc`: sale aparte, al fondo de la
+  tarjeta, con la misma raya de «Sale en». El remate chistoso va en `guino` y sale en cursiva al
+  final de la descripción. Sin emojis: se salen del diseño (una prueba lo revisa).
+- Lo que vale para todo un tema va en `reglas` del tema (hoy solo Noche): un recuadro debajo del
+  encabezado, con sus fuentes.
 
 ### La barra de Lugares
 

@@ -107,8 +107,17 @@ test.describe('etiquetaMeses', () => {
 });
 
 test.describe('catálogo de lugares', () => {
-  test('el README dice 121 lugares', () => {
-    expect(SEMILLAS.length).toBe(183);
+  test('el README dice 196 lugares', () => {
+    expect(SEMILLAS.length).toBe(196);
+  });
+
+  test('las advertencias van en `ojo`, no metidas en la descripción, y los textos sin emojis', () => {
+    const emoji = /\p{Extended_Pictographic}/u;
+    for (const l of SEMILLAS) {
+      expect(l.desc, l.id).not.toMatch(/\bOjo\b/);
+      for (const texto of [l.desc, l.guino, l.ojo]) if (texto) expect(texto, l.id).not.toMatch(emoji);
+      if (l.ojo) expect(l.ojo, l.id).toMatch(/^[A-ZÁÉÍÓÚÑ«]/);
+    }
   });
 
   test('ids únicos y con forma que la API de marcas acepta', () => {

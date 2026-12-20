@@ -92,6 +92,28 @@ test.describe('catálogo', () => {
     await expect(page.locator('#museo-doraemon h3')).toHaveText('Museo Fujiko F. Fujio');
   });
 
+  test('Noche: las reglas salen una vez arriba; el guiño en cursiva y el «ojo» aparte, al fondo', async ({ page }) => {
+    await abrir(page, '/lugares#noche', 'no');
+    await expect(page.locator('.reglas')).toHaveCount(1);
+    const reglas = page.locator('#noche > .reglas');
+    await expect(reglas).toHaveAccessibleName(/Reglas de la noche/);
+    await expect(reglas.locator('li')).toHaveCount(TEMAS.find((t) => t.id === 'noche')!.reglas!.items.length);
+    await expect(reglas.locator('.fuentes a').first()).toHaveAttribute('target', '_blank');
+
+    const tobita = page.locator('#tobita');
+    await expect(tobita.locator('.desc em.guino')).toContainText('guiño, guiño');
+    await expect(tobita.locator('.ojo')).toContainText(/^Ojo/);
+    // la advertencia queda al fondo del texto, justo encima de «Quiero ir», y no metida en la descripción
+    const [desc, ojo, pie] = await Promise.all(
+      ['.desc', '.ojo', '.pie'].map((s) => tobita.locator(s).boundingBox()),
+    );
+    expect(ojo!.y).toBeGreaterThan(desc!.y + desc!.height);
+    expect(pie!.y - (ojo!.y + ojo!.height)).toBeLessThan(40);
+    await expect(tobita.locator('.desc')).not.toContainText('Ojo');
+    // las que ya tenían «Ojo:» en el texto también van aparte
+    await expect(page.locator('#tezuka .ojo')).toContainText('cerrado por obras');
+  });
+
   test('las fotos cargan de verdad (ninguna rota)', async ({ page }) => {
     await abrir(page, '/lugares', 'no');
     await page.locator('article.lugar img').evaluateAll((imgs) => imgs.forEach((i) => ((i as HTMLImageElement).loading = 'eager')));

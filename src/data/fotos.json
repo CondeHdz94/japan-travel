@@ -375,12 +375,6 @@
     "licencia": "CC BY 4.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Shibuya_Crossing,_Aerial.jpg"
   },
-  "shinjuku": {
-    "archivo": "shinjuku.jpg",
-    "autor": "urbz",
-    "licencia": "CC BY 2.0",
-    "fuente": "https://commons.wikimedia.org/wiki/File:G2_Street_20090626_2.jpg"
-  },
   "torre-tokio": {
     "archivo": "torre-tokio.jpg",
     "autor": "Akonnchiroll",
@@ -1171,6 +1165,96 @@
     "autor": "掬茶",
     "licencia": "CC BY-SA 4.0",
     "fuente": "https://commons.wikimedia.org/wiki/File:Inside_of_the_Oya_History_Museum_20251012c.jpg",
+    "aMano": true
+  },
+  "shinjuku": {
+    "archivo": "shinjuku.jpg",
+    "autor": "Trey Ratcliff",
+    "licencia": "CC BY-NC-SA 2.0",
+    "fuente": "https://www.flickr.com/photos/95572727@N00/25272269757",
+    "aMano": true
+  },
+  "kabukicho": {
+    "archivo": "kabukicho.jpg",
+    "autor": "Basile Morin",
+    "licencia": "CC BY-SA 4.0",
+    "fuente": "https://commons.wikimedia.org/wiki/File:Kabukicho_red_gate_and_colorful_neon_street_signs_at_night,_Shinjuku,_Tokyo,_Japan.jpg"
+  },
+  "golden-gai": {
+    "archivo": "golden-gai.jpg",
+    "autor": "urbz",
+    "licencia": "CC BY 2.0",
+    "fuente": "https://commons.wikimedia.org/wiki/File:G2_Street_20090626_2.jpg"
+  },
+  "roppongi": {
+    "archivo": "roppongi.jpg",
+    "autor": "Manone",
+    "licencia": "Public domain",
+    "fuente": "https://commons.wikimedia.org/wiki/File:Roppongi_night.jpg"
+  },
+  "shinbashi": {
+    "archivo": "shinbashi.jpg",
+    "autor": "a.humbletree",
+    "licencia": "CC BY-NC 2.0",
+    "fuente": "https://www.flickr.com/photos/76144963@N00/3529330561",
+    "aMano": true
+  },
+  "yoshiwara": {
+    "archivo": "yoshiwara.jpg",
+    "autor": "Utagawa Hiroshige (Japan, Edo, 1797-1858)",
+    "licencia": "Public domain",
+    "fuente": "https://commons.wikimedia.org/wiki/File:Cherry_Blossom_Time_in_Nakanocho_of_the_Yoshiwara_LACMA_16.14.48.jpg"
+  },
+  "pontocho": {
+    "archivo": "pontocho.jpg",
+    "autor": "Wolfiewolf from Pontocho street in Nakagyo, Kyoto",
+    "licencia": "CC BY 2.0",
+    "fuente": "https://commons.wikimedia.org/wiki/File:Pontocho_by_Wolfiewolf_in_Nabeyacho,_Kyoto.jpg"
+  },
+  "tobita": {
+    "archivo": "tobita.jpg",
+    "autor": "Kamagasaki450",
+    "licencia": "CC BY-SA 3.0",
+    "fuente": "https://commons.wikimedia.org/wiki/File:Tobitashinchi20050423_071755.jpg"
+  },
+  "ura-namba": {
+    "archivo": "ura-namba.jpg",
+    "autor": "BradBeattie at English Wikipedia",
+    "licencia": "CC BY-SA 3.0",
+    "fuente": "https://commons.wikimedia.org/wiki/File:Amerikamura.jpg"
+  },
+  "susukino": {
+    "archivo": "susukino.jpg",
+    "autor": "Chatama",
+    "licencia": "Public domain",
+    "fuente": "https://commons.wikimedia.org/wiki/File:Spectaculars_of_Susukino-Sapporo.jpg"
+  },
+  "love-hotels": {
+    "archivo": "love-hotels.jpg",
+    "autor": "David Monniaux",
+    "licencia": "CC BY-SA 3.0",
+    "fuente": "https://commons.wikimedia.org/w/index.php?curid=446055",
+    "aMano": true
+  },
+  "nakasu": {
+    "archivo": "nakasu.jpg",
+    "autor": "kentamabuchi",
+    "licencia": "CC BY-SA 2.0",
+    "fuente": "https://www.flickr.com/photos/29614866@N02/4515629086",
+    "aMano": true
+  },
+  "shibuya-noche": {
+    "archivo": "shibuya-noche.jpg",
+    "autor": "rocketlass",
+    "licencia": "CC BY-NC-SA 2.0",
+    "fuente": "https://www.flickr.com/photos/54688197@N00/26490050076",
+    "aMano": true
+  },
+  "karaoke": {
+    "archivo": "karaoke.jpg",
+    "autor": "Dust Mason",
+    "licencia": "CC BY-NC-SA 2.0",
+    "fuente": "https://www.flickr.com/photos/59505377@N00/80235556",
     "aMano": true
   }
 }

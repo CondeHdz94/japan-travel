@@ -170,6 +170,29 @@ const GRUPOS = [
           </div>
           <span class="mono cuenta"><b data-visibles>{lugares.length}</b> lugares</span>
         </header>
+        {
+          tema.reglas && (
+            <aside class="reglas" aria-labelledby={`reglas-${tema.id}`}>
+              <p class="mono titulo" id={`reglas-${tema.id}`}>
+                <b aria-hidden="true">注意</b> {tema.reglas.titulo}
+              </p>
+              <ol>
+                {tema.reglas.items.map((r) => (
+                  <li>{r}</li>
+                ))}
+              </ol>
+              <p class="mono fuentes">
+                Fuentes:{' '}
+                {tema.reglas.fuentes.map((f, i) => (
+                  <Fragment>
+                    {i > 0 && ' · '}
+                    <a href={f.url} target="_blank" rel="noopener noreferrer">{f.nombre} ↗</a>
+                  </Fragment>
+                ))}
+              </p>
+            </aside>
+          )
+        }
         <div class="rejilla">
           {
             lugares.map((l) => {
@@ -210,7 +233,22 @@ const GRUPOS = [
                     )}
                   </h3>
                   {l.jp && <p class="jp" lang="ja">{l.jp}</p>}
-                  {l.desc && <p class="desc">{l.desc}</p>}
+                  {l.desc && (
+                    <p class="desc">
+                      {l.desc}
+                      {l.guino && (
+                        <Fragment>
+                          {' '}
+                          <em class="guino">{l.guino}</em>
+                        </Fragment>
+                      )}
+                    </p>
+                  )}
+                  {l.ojo && (
+                    <p class="ojo">
+                      <b class="mono">Ojo</b> {l.ojo}
+                    </p>
+                  )}
                   {l.persona && (
                     <p class="propuso mono">
                       <span>Lo propuso</span>
@@ -988,15 +1026,16 @@ const GRUPOS = [
     opacity: 0.3;
     pointer-events: none;
   }
-  /* en escritorio caben los doce temas de una vez, repartidos a lo ancho */
+  /* en escritorio caben los trece temas de una vez desde 1280, repartidos a lo ancho
+     (entre 960 y 1279 la fila se desliza, como en celular) */
   @media (min-width: 960px) {
     .temas {
       justify-content: space-between;
-      padding-inline: calc(var(--gutter) - 0.35rem);
+      padding-inline: calc(var(--gutter) - 0.15rem);
     }
     .temas a {
-      gap: 0.3rem;
-      padding-inline: 0.35rem;
+      gap: 0.25rem;
+      padding-inline: 0.15rem;
     }
     .temas span {
       font-size: 0.84rem;
@@ -1666,6 +1705,63 @@ const GRUPOS = [
     color: var(--ink-soft);
     white-space: nowrap;
   }
+  /* lo que vale para todo el tema (las reglas de la noche): una vez, antes de las tarjetas */
+  .reglas {
+    margin: 0 0 1.5rem;
+    padding: 0.95rem 1.15rem 0.85rem;
+    border: 1px dashed var(--ink);
+    background: var(--paper-2);
+  }
+  .reglas .titulo {
+    margin: 0;
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .reglas .titulo b {
+    margin-right: 0.4rem;
+    font-family: var(--f-display);
+    font-size: 0.95rem;
+    letter-spacing: 0;
+    color: var(--shu-tinta);
+  }
+  .reglas ol {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem 2rem;
+    margin: 0.7rem 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: regla;
+  }
+  .reglas li {
+    display: grid;
+    grid-template-columns: 1.4rem 1fr;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    counter-increment: regla;
+  }
+  .reglas li::before {
+    content: counter(regla);
+    font-family: var(--f-display);
+    font-weight: 800;
+    color: var(--shu-tinta);
+  }
+  .reglas .fuentes {
+    max-width: none;
+    margin: 0.8rem 0 0;
+    font-size: 0.62rem;
+    color: var(--ink-soft);
+  }
+  .reglas .fuentes a {
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  @media (max-width: 720px) {
+    .reglas ol {
+      grid-template-columns: 1fr;
+    }
+  }
 
   /* ───── tarjetas ───── */
   .rejilla {
@@ -1820,6 +1916,28 @@ const GRUPOS = [
   .cuerpo:has(.linea-anime) > :nth-last-child(2) {
     margin-bottom: 0.65rem;
   }
+  /* la advertencia del lugar va aparte, al fondo del texto como «Sale en», con la misma raya;
+     si están las dos, el ojo va encima y «Sale en» lo sigue pegado */
+  .ojo {
+    margin: auto 0 0;
+    padding-top: 0.55rem;
+    border-top: 1px dashed var(--hair);
+    font-size: 0.85rem;
+    line-height: 1.45;
+  }
+  .cuerpo > :has(+ .ojo) {
+    margin-bottom: 0.65rem;
+  }
+  .ojo + .linea-anime {
+    margin-top: 0;
+  }
+  .ojo b {
+    margin-right: 0.35rem;
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--shu-tinta);
+  }
   .linea-anime .marca {
     margin-right: 0.3rem;
     font-family: var(--f-display);
@@ -1939,6 +2057,11 @@ const GRUPOS = [
     margin: 0.5rem 0 0;
     font-size: 0.9rem;
     line-height: 1.5;
+  }
+  /* el remate: cursiva, en la misma tinta, sin íconos */
+  .guino {
+    font-family: var(--f-display);
+    font-weight: 600;
   }
   .propuso {
     display: flex;
